@@ -91,6 +91,19 @@ _STANDARDIZATION_KEYWORDS: tuple[str, ...] = (
     "selected for standardization",
     "nist selects",
     "cnsa 2.0",
+    # 2026-12-05: binding transition timelines and national advisories
+    # are standardization-tier policy actions (NIST IR 8547 final,
+    # NSA CNSA 2.0 procurement advisory, national migration guidelines).
+    # They previously fell to the 0.1 bare-mention floor or missed the
+    # keyword gate entirely.
+    "ir 8547",
+    "transition timeline",
+    "deprecated after",
+    "disallowed after",
+    "migration guidelines",
+    "migration roadmap",
+    "procurement mandate",
+    "advisory",
 )
 
 

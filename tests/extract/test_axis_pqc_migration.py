@@ -152,7 +152,12 @@ def test_keyword_coverage_matches() -> None:
         "SPHINCS+",
         "ML-KEM",
         "ML-DSA",
-        "CRYSTALS",
+        # "CRYSTALS" alone was removed 2026-12-05 (photonic/time/phononic
+        # crystals false positives); the algorithm names still match.
+        "CRYSTALS-Kyber",
+        "NIST IR 8547",
+        "quantum-safe",
+        "post-quantum cryptography",
         "PQC migration",
         "post-quantum migration",
         "crypto-agility",

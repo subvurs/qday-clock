@@ -208,91 +208,30 @@ jobs:
         env:
           QDAY_PINNED_PUBKEY_B64: ${{ secrets.QDAY_CURATOR_PUBKEY_B64 }}
           QDAY_SIGNING_KEY_B64: ${{ secrets.QDAY_SIGNING_KEY_B64 }}
+        # v0.12 (2026-12-05): the inline recipe moved into
+        # qday_clock/refresh.py (unit-tested in tests/test_refresh.py).
+        # Behavioural change: `--previous site/data/clock_state.json`
+        # hands the currently PUBLISHED per-axis readings to
+        # compute_clock_state. That is what arms the two step-change
+        # observers (MultiSourceConfirmationGate, AntiStiffnessGate).
+        # Every scheduled refresh from v0.2 to v0.11 ran without a
+        # baseline, so those gates could not fire even as
+        # resource_estimate moved 0.58 -> 0.75 and physical_scaling
+        # 0.03 -> 0.11 between the Jul 23 publish and Dec 5 — while the
+        # PR body asked the reviewer "Did any gate fire?". build.py had
+        # always passed the baseline; the refresh path had not.
+        # The markdown summary (per-axis delta table, gates fired) is
+        # the PR body via `body-path` below. Signing behaviour unchanged:
+        # refuses to write without QDAY_SIGNING_KEY_B64.
         run: |
-          # The refresh CLI is post-MVP; until it lands, we drive the
-          # pipeline directly via a small inline script. Per CLAUDE.md
-          # §8 every failure mode raises rather than being swallowed.
-          #
-          # Signing note (2026-06-28): the committed clock_state.json
-          # must carry a valid signature + signing_pubkey so reviewers
-          # on the auto-refresh PR can verify the manifest end-to-end
-          # (and so the `ci.yml` "Verify signed manifest (if present)"
-          # step passes). We re-use QDAY_SIGNING_KEY_B64 — the same key
-          # the deploy workflow uses to re-sign at publish — so refresh
-          # and deploy produce byte-identical canonical output for
-          # identical content. The deploy-time re-sign is then
-          # idempotent for the common case (refresh-only sources, no
-          # build code change). If/when refresh and deploy keys split,
-          # this step will switch to a dedicated QDAY_REFRESH_SIGNING_KEY_B64.
-          python - <<'PY'
-          import base64
-          import os
-          from datetime import datetime, timezone
-          from pathlib import Path
-
-          from qday_clock.core.signing import SigningKey
-          from qday_clock.ingest.seed_signals import load_seed_signals
-          from qday_clock.render.manifest import write_signed_manifest
-          from qday_clock.score.clock import compute_clock_state
-
-          observed_at = datetime.now(tz=timezone.utc)
-          signals = load_seed_signals(Path("data/seed_signals.json"))
-
-          manifest_path = Path("_refresh/curator_manifest.json")
-          if manifest_path.exists():
-              from qday_clock.extract.classifier import classify_manifest
-              from qday_clock.ingest.curator_client import fetch_manifest
-
-              pinned = os.environ.get("QDAY_PINNED_PUBKEY_B64") or None
-              m = fetch_manifest(manifest_path, expected_pubkey=pinned)
-              signals = signals + classify_manifest(m, observed_at=observed_at)
-              # Log both identifiers explicitly. `curator_commit` is the
-              # *code* commit of the upstream curator package (pinned at
-              # 55efcfa since 2026-06-26 even though the corpus changes
-              # daily) — it does NOT tell you whether the manifest is
-              # fresh. `generated_at` is the manifest's actual creation
-              # timestamp and is the field to key on when asking "is this
-              # today's data?". Pre-fix the bare `commit=...` log line
-              # made it look like the data identifier, which led to a
-              # confusing investigation on 2026-06-29 when the same commit
-              # hash appeared on a 171-article manifest and a 190-article
-              # manifest. They were different manifests; the field was
-              # poorly named.
-              print(f"refresh: ingested manifest with {len(m.articles)} articles, "
-                    f"generated_at={m.generated_at.isoformat()} "
-                    f"curator_code_commit={m.curator_commit[:12]}")
-          else:
-              print("refresh: no manifest URL provided; seeds-only refresh")
-
-          state = compute_clock_state(signals)
-
-          # Fail-loud if the signing-key secret is missing. Per CLAUDE.md
-          # §8 we never publish (or PR) an unsigned manifest.
-          signing_key_b64 = os.environ.get("QDAY_SIGNING_KEY_B64")
-          if not signing_key_b64:
-              raise RuntimeError(
-                  "QDAY_SIGNING_KEY_B64 is not set; refusing to write an "
-                  "unsigned clock_state.json. See refresh.yml signing note."
-              )
-          signing_key = SigningKey.from_bytes(base64.b64decode(signing_key_b64))
-
-          out = Path("site/data/clock_state.json")
-          canonical_sha = write_signed_manifest(state, out, signing_key)
-          print(f"refresh: wrote {out} "
-                f"clock_score={state.clock_score:.4f} "
-                f"clock_hours={state.clock_hours:.2f} "
-                f"canonical_sha={canonical_sha[:12]}")
-
-          # Expose the headline reading to later steps (the review-email
-          # subject/body). Written to $GITHUB_OUTPUT, not stdout-parsed,
-          # so the values are structured. Guard on the env var: a local
-          # `python - <<PY` run outside Actions has no GITHUB_OUTPUT.
-          gh_output = os.environ.get("GITHUB_OUTPUT")
-          if gh_output:
-              with open(gh_output, "a", encoding="utf-8") as fh:
-                  fh.write(f"clock_score={state.clock_score:.4f}\n")
-                  fh.write(f"clock_hours={state.clock_hours:.2f}\n")
-          PY
+          python -m qday_clock.refresh \
+            --seeds data/seed_signals.json \
+            --manifest _refresh/curator_manifest.json \
+            --previous site/data/clock_state.json \
+            --out site/data/clock_state.json \
+            --summary _refresh/summary.md
+          echo "----- refresh summary -----"
+          cat _refresh/summary.md
 
       - name: Diff vs current site/data
         id: diff
@@ -352,16 +291,10 @@ jobs:
           # future workflow step writes a tracked file outside site/data/,
           # we still refuse to drag it into the auto-refresh PR.
           add-paths: site/data/
-          body: |
-            Automated refresh of `site/data/clock_state.json`.
-
-            Per plan §F we never auto-publish — this PR is the
-            human-in-the-loop gate. Review:
-
-            * Did any axis move > 0.05?
-            * Did any gate fire? (see `gates_fired` in the JSON)
-            * Does CHANGELOG need a `Gate fires` or `Reversals` entry?
-            * Were sources added/removed since the last refresh?
+          # Body is the refresh report (per-axis deltas + gates fired),
+          # written by qday_clock.refresh. Review questions are answered
+          # by the table rather than asked of the reader.
+          body-path: _refresh/summary.md
           labels: |
             refresh
             requires-review
@@ -402,6 +335,9 @@ jobs:
             Today's recomputed reading:
               clock_score : ${{ steps.compute.outputs.clock_score }}
               clock_hours : ${{ steps.compute.outputs.clock_hours }} h to midnight
+              gates fired : ${{ steps.compute.outputs.gates_fired }}
+              axes moved >= 0.05 vs published : ${{ steps.compute.outputs.flagged_axes }}
+            The PR body has the per-axis delta table and every gate verdict.
 
             Review, then click "Merge pull request" to publish:
               ${{ steps.cpr.outputs.pull-request-url }}

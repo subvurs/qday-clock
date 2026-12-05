@@ -34,6 +34,34 @@ content. See `tests/extract/test_keyword_boundary.py`.
 
 ---
 
+## 2026-12-05 keyword revision (all axes)
+
+Audit against the 2026-12-05 Curator manifest (2,820 articles): the
+keyword gates admitted 120 signals; `pqc_migration` carried 39 of which
+15 were physics papers matched only by the bare word `crystals`
+(photonic / phononic / time / optomechanical crystals, rare-earth-doped
+crystals, 4H-SiC). Token-boundary matching cannot help when the word
+stands alone, so `crystals` is REMOVED; `kyber` and `dilithium` still
+match `CRYSTALS-Kyber` / `CRYSTALS-Dilithium` because the hyphen is a
+boundary. The same audit found the gates missing NIST IR 8547 (final
+PQC transition timeline), the "below one billion Toffolis" RSA-2048
+estimate, Google/DeepMind's hyperbolic codes, and magic-state
+cultivation papers. Widened lists: axis 1 (+hyperbolic code(s), magic
+state cultivation, cultivation, logical memory, logical error (rate),
+color code, lattice surgery), axis 3 (+toffoli(s), toffoli gates,
+(physical) qubits to break, break rsa, cryptanalytically relevant,
+crqc), axis 4 (+logical error rate, error per round, per
+syndrome-extraction round, suppression factor, error rate), axis 5
+(+pqc, post-quantum cryptography/crypto/transition, pqc transition,
+quantum-safe, quantum-resistant, hybrid key exchange, x25519mlkem768,
+(nist) ir 8547, deprecated after 2030, disallowed after 2035,
+transition timeline). Axis-5 severity tiers: binding timelines and
+national advisories (`ir 8547`, `transition timeline`, `deprecated
+after`, `disallowed after`, `migration guidelines`, `migration roadmap`,
+`procurement mandate`, `advisory`) are standardization tier (0.3), not
+the 0.1 bare-mention floor. Regression cases:
+`tests/extract/test_keyword_regressions_20261205.py`.
+
 ## Axis 1 — Logical qubit progress (v0.1.0 — LIVE)
 
 **Weight**: 0.25

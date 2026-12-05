@@ -9,6 +9,45 @@ with project-specific sections for `Gate fires` and `Reversals`.
 
 ## [Unreleased]
 
+### Fixed — refresh recipe never armed the step-change gates (2026-12-05)
+
+`refresh.yml` called `compute_clock_state(signals)` with no
+`previous_axes_readings`, so `MultiSourceConfirmationGate` and
+`AntiStiffnessGate` were inert on every scheduled refresh since v0.2
+(2026-06-26). Between the published Jul 23 state and the Dec 5 refresh,
+`resource_estimate` moved 0.58 → 0.75 and `physical_scaling` 0.03 → 0.11
+with no gate verdict, while the PR body asked the reviewer "Did any gate
+fire?". `build.py` had always passed the baseline. The recipe now lives
+in `qday_clock/refresh.py` (`python -m qday_clock.refresh`), takes
+`--previous site/data/clock_state.json`, and writes a markdown report
+(per-axis previous/now/delta table, gates fired, manifest provenance)
+that becomes the PR body and feeds the review email (`gates fired`,
+`axes moved >= 0.05`). Tests: `tests/test_refresh.py` (6), including a
+forced-swing case that must trip a step observer.
+
+### Changed — keyword gates widened; `crystals` removed (2026-12-05)
+
+See `docs/SIGNAL_CATALOG.md` "2026-12-05 keyword revision". Headline:
+15 of 39 axis-5 signals on the live manifest were physics papers
+matched on the bare word `crystals`; removed. Axis 1/3/4/5 lists gain
+the vocabulary of the Oct–Nov 2026 results they had missed (hyperbolic
+codes, magic-state cultivation, Toffoli counts, "qubits to break",
+logical error rate / per round / suppression factor, NIST IR 8547,
+quantum-safe / quantum-resistant, hybrid key exchange). Measured offline on the 2026-12-05 manifest (2,820 articles) against the
+published Jul 23 state: signals 120 → 236; per axis (previous → now,
+signals): logical_qubits 0.484 → 0.554 (50), physical_scaling 0.030 →
+0.110 (37), resource_estimate 0.580 → 0.748 (3), error_rate 0.134 →
+0.217 (37), pqc_migration 0.230 → 0.168 (126); clock 18.61 → 15.35 h.
+Caveat for v0.3: axis 5 now admits ~3x more signals and most are
+bare mentions at the 0.1 floor, which pull the mean down even as real
+deployments appear (the axis averages signals rather than taking the
+strongest tier). The reading moved only −0.01 here, but the design
+should be revisited before the axis is trusted. Not changed: the `version` field
+in the emitted state still reads the schema default "0.1.0" while the
+package is 0.2.5 — left alone because golden fixtures pin it; noted
+for v0.3.
+
+
 ### Added — Axis 3: ECC/ECDLP Shor channel + Gidney-2025 RSA phrasing (2026-07-09)
 
 Axis 3 (`resource_estimate`) previously extracted only an RSA-Shor

@@ -11,8 +11,8 @@ The keyword lists are intentionally narrow and reviewed in
 Matching is token-boundary, not naive substring (see :func:`keyword_hit`).
 A keyword fires only when it is not flanked by additional ``[A-Za-z0-9]``
 characters, so ``"shor"`` no longer matches ``"shorten"``, ``"ecc"`` no
-longer matches ``"Rebecca"``, and ``"crystals"`` no longer matches
-``"quasicrystals"``. Non-word punctuation (hyphens, ``+``, spaces,
+longer matches ``"Rebecca"``, and ``"crystals"`` (since removed, see
+PQC_MIGRATION_KEYWORDS) no longer matched ``"quasicrystals"``. Non-word punctuation (hyphens, ``+``, spaces,
 commas) still counts as a boundary, so ``"CRYSTALS-Kyber"``,
 ``"SPHINCS+"``, and ``"FIPS 203"`` continue to match.
 """
@@ -37,6 +37,17 @@ LOGICAL_QUBIT_KEYWORDS: tuple[str, ...] = (
     "fault-tolerant",
     "fault tolerant",
     "code distance",
+    # 2026-12-05 widening (CHANGELOG): families and phrases that carried
+    # the Oct–Nov 2026 logical-qubit results but matched nothing above.
+    "hyperbolic code",
+    "hyperbolic codes",
+    "magic state cultivation",
+    "cultivation",
+    "logical memory",
+    "logical error rate",
+    "logical error",
+    "color code",
+    "lattice surgery",
 )
 
 # Axis 2 — Physical qubit scaling (v0.2)
@@ -76,6 +87,16 @@ RESOURCE_ESTIMATE_KEYWORDS: tuple[str, ...] = (
     "t-depth",
     "physical qubits to factor",
     "space-time tradeoff",
+    # 2026-12-05 widening: the Oct–Nov 2026 estimate papers were phrased
+    # in Toffoli counts and "qubits to break", not "to factor".
+    "toffoli",
+    "toffolis",
+    "toffoli gates",
+    "physical qubits to break",
+    "qubits to break",
+    "break rsa",
+    "cryptanalytically relevant",
+    "crqc",
 )
 
 # Axis 4 — Error rate floor (v0.2)
@@ -89,6 +110,14 @@ ERROR_RATE_KEYWORDS: tuple[str, ...] = (
     "measurement fidelity",
     "fidelity",
     "qubit loss",
+    # 2026-12-05 widening: logical-rate phrasing (Quantinuum Helios
+    # 5e-6 per round, Google Willow suppression factors) that the
+    # physical-only list did not catch.
+    "logical error rate",
+    "error per round",
+    "per syndrome-extraction round",
+    "suppression factor",
+    "error rate",
 )
 
 # Axis 5 — PQC migration (v0.2)
@@ -98,7 +127,30 @@ PQC_MIGRATION_KEYWORDS: tuple[str, ...] = (
     "sphincs+",
     "ml-kem",
     "ml-dsa",
-    "crystals",
+    # "crystals" REMOVED 2026-12-05. It was meant for CRYSTALS-Kyber /
+    # CRYSTALS-Dilithium, which "kyber" and "dilithium" already cover
+    # (hyphen is a token boundary). On the 2026-12-05 Curator manifest
+    # it matched photonic crystals, phononic crystals, time crystals,
+    # optomechanical crystals, rare-earth-doped crystals and 4H-SiC:
+    # 15 of 39 axis-5 signals were physics papers with no PQC content,
+    # moving the inverse axis. Token-boundary matching (the 2026-07
+    # "quasicrystals" fix) cannot help when the word stands alone.
+    "pqc",
+    "post-quantum cryptography",
+    "post-quantum crypto",
+    "post-quantum transition",
+    "pqc transition",
+    "quantum-safe",
+    "quantum safe",
+    "quantum-resistant",
+    "quantum resistant",
+    "hybrid key exchange",
+    "x25519mlkem768",
+    "ir 8547",
+    "nist ir 8547",
+    "deprecated after 2030",
+    "disallowed after 2035",
+    "transition timeline",
     "pqc migration",
     "post-quantum migration",
     "crypto-agility",

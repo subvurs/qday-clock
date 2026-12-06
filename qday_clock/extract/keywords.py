@@ -12,8 +12,9 @@ Matching is token-boundary, not naive substring (see :func:`keyword_hit`).
 A keyword fires only when it is not flanked by additional ``[A-Za-z0-9]``
 characters, so ``"shor"`` no longer matches ``"shorten"``, ``"ecc"`` no
 longer matches ``"Rebecca"``, and ``"crystals"`` (since removed, see
-PQC_MIGRATION_KEYWORDS) no longer matched ``"quasicrystals"``. Non-word punctuation (hyphens, ``+``, spaces,
-commas) still counts as a boundary, so ``"CRYSTALS-Kyber"``,
+PQC_MIGRATION_KEYWORDS) no longer matched ``"quasicrystals"``. Non-word
+punctuation (hyphens, ``+``, spaces, commas) still counts as a boundary,
+so ``"CRYSTALS-Kyber"``,
 ``"SPHINCS+"``, and ``"FIPS 203"`` continue to match.
 """
 

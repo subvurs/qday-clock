@@ -11,27 +11,31 @@ start rather than an error.
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pytest
 
 from qday_clock import refresh
+from qday_clock.core.errors import IngestError
 from qday_clock.core.schemas import AxisId
-
 from qday_clock.core.signing import SigningKey, sign_payload
 
 ROOT = Path(__file__).resolve().parents[1]
 SEEDS = ROOT / "data" / "seed_signals.json"
-NOW = datetime(2026, 12, 5, 18, 0, tzinfo=timezone.utc)
+NOW = datetime(2026, 12, 5, 18, 0, tzinfo=UTC)
 
 
 def _article(post_id: str, title: str, summary: str, topics: list[str], day: int) -> dict:
     return {
-        "post_id": post_id, "title": title, "url": f"https://example.org/{post_id}",
-        "source": "Quantum Computing Report", "topics": topics,
+        "post_id": post_id,
+        "title": title,
+        "url": f"https://example.org/{post_id}",
+        "source": "Quantum Computing Report",
+        "topics": topics,
         "published_at": f"2026-11-{day:02d}T12:00:00+00:00",
-        "relevance_score": 0.9, "summary": summary,
+        "relevance_score": 0.9,
+        "summary": summary,
     }
 
 
@@ -43,20 +47,48 @@ def signed_manifest(tmp_path: Path) -> Path:
         "curator_commit": "c7feba04a2ba0ca25a2eef343854a68b35c91b9a",
         "db_row_counts": {"raw_articles": 6},
         "articles": [
-            _article("p1", "Quantinuum Demonstrates 99.9995% Logical Memory Fidelity on Helios",
-                     "logical error rate of 5e-6 per round on a distance-7 code, suppression factor 12",
-                     ["hardware", "error_correction"], 1),
-            _article("p2", "Vendor announces 1,000 qubit processor",
-                     "a 1000 physical qubits superconducting processor", ["hardware"], 2),
-            _article("p3", "Alice & Bob Estimates 22,593 Qubits to Break RSA-2048",
-                     "22,593 physical qubits could factor RSA-2048 in 3.14 days", ["cryptography"], 3),
-            _article("p4", "Two-qubit gate error of 0.05 % reported on a transmon processor",
-                     "two-qubit gate error 0.05 % measured", ["hardware"], 4),
-            _article("p5", "NIST Releases Final IR 8547 Post-Quantum Cryptography Transition Timeline",
-                     "classical algorithms deprecated after 2030 and disallowed after 2035",
-                     ["policy", "cryptography"], 5),
-            _article("p6", "Photonic crystals host long-lived emitters",
-                     "a photonic crystal cavity with no cryptography content", ["hardware"], 6),
+            _article(
+                "p1",
+                "Quantinuum Demonstrates 99.9995% Logical Memory Fidelity on Helios",
+                "logical error rate of 5e-6 per round on a distance-7 code, suppression factor 12",
+                ["hardware", "error_correction"],
+                1,
+            ),
+            _article(
+                "p2",
+                "Vendor announces 1,000 qubit processor",
+                "a 1000 physical qubits superconducting processor",
+                ["hardware"],
+                2,
+            ),
+            _article(
+                "p3",
+                "Alice & Bob Estimates 22,593 Qubits to Break RSA-2048",
+                "22,593 physical qubits could factor RSA-2048 in 3.14 days",
+                ["cryptography"],
+                3,
+            ),
+            _article(
+                "p4",
+                "Two-qubit gate error of 0.05 % reported on a transmon processor",
+                "two-qubit gate error 0.05 % measured",
+                ["hardware"],
+                4,
+            ),
+            _article(
+                "p5",
+                "NIST Releases Final IR 8547 Post-Quantum Cryptography Transition Timeline",
+                "classical algorithms deprecated after 2030 and disallowed after 2035",
+                ["policy", "cryptography"],
+                5,
+            ),
+            _article(
+                "p6",
+                "Photonic crystals host long-lived emitters",
+                "a photonic crystal cavity with no cryptography content",
+                ["hardware"],
+                6,
+            ),
         ],
     }
     sig, pub = sign_payload(body, SigningKey.generate())
@@ -67,8 +99,11 @@ def signed_manifest(tmp_path: Path) -> Path:
 
 def test_cold_start_reports_no_previous_and_no_step_gates() -> None:
     rep = refresh.run_refresh(
-        seeds_path=SEEDS, manifest_path=None, previous_state_path=None,
-        pinned_pubkey_b64=None, now=NOW,
+        seeds_path=SEEDS,
+        manifest_path=None,
+        previous_state_path=None,
+        pinned_pubkey_b64=None,
+        now=NOW,
     )
     assert rep.previous_axes is None
     assert rep.n_manifest_signals == 0
@@ -81,8 +116,11 @@ def test_cold_start_reports_no_previous_and_no_step_gates() -> None:
 
 def test_manifest_signals_land_on_expected_axes(tmp_path: Path) -> None:
     rep = refresh.run_refresh(
-        seeds_path=SEEDS, manifest_path=signed_manifest(tmp_path), previous_state_path=None,
-        pinned_pubkey_b64=None, now=NOW,
+        seeds_path=SEEDS,
+        manifest_path=signed_manifest(tmp_path),
+        previous_state_path=None,
+        pinned_pubkey_b64=None,
+        now=NOW,
     )
     assert rep.n_manifest_articles == 6
     assert rep.n_manifest_signals >= 4
@@ -93,13 +131,16 @@ def test_manifest_signals_land_on_expected_axes(tmp_path: Path) -> None:
 
 
 def test_previous_state_enables_step_gates(tmp_path: Path) -> None:
-    MANIFEST = signed_manifest(tmp_path)
+    manifest = signed_manifest(tmp_path)
     # First pass: produce a state and write it as the "published" baseline,
     # but with every axis reading forced far from what the refresh will
     # compute so the step observers have something to judge.
     base = refresh.run_refresh(
-        seeds_path=SEEDS, manifest_path=MANIFEST, previous_state_path=None,
-        pinned_pubkey_b64=None, now=NOW,
+        seeds_path=SEEDS,
+        manifest_path=manifest,
+        previous_state_path=None,
+        pinned_pubkey_b64=None,
+        now=NOW,
     )
     payload = json.loads(base.state.model_dump_json())
     for axis in payload["axes"].values():
@@ -108,12 +149,17 @@ def test_previous_state_enables_step_gates(tmp_path: Path) -> None:
     prev.write_text(json.dumps(payload))
 
     rep = refresh.run_refresh(
-        seeds_path=SEEDS, manifest_path=MANIFEST, previous_state_path=prev,
-        pinned_pubkey_b64=None, now=NOW,
+        seeds_path=SEEDS,
+        manifest_path=manifest,
+        previous_state_path=prev,
+        pinned_pubkey_b64=None,
+        now=NOW,
     )
     assert rep.previous_axes is not None
     deltas = rep.axis_deltas()
-    assert any(d is not None and abs(d) >= refresh.AXIS_DELTA_FLAG for (_p, _c, d) in deltas.values())
+    assert any(
+        d is not None and abs(d) >= refresh.AXIS_DELTA_FLAG for (_p, _c, d) in deltas.values()
+    )
     assert rep.flagged_axes()
     names = {g.get("name") for g in rep.gates_fired()}
     # A forced ~0.9 swing must trip at least one step observer.
@@ -125,24 +171,39 @@ def test_previous_state_enables_step_gates(tmp_path: Path) -> None:
 def test_malformed_previous_state_raises(tmp_path: Path) -> None:
     bad = tmp_path / "clock_state.json"
     bad.write_text("{not json")
-    with pytest.raises(Exception):
+    with pytest.raises(IngestError, match="not valid JSON"):
         refresh.run_refresh(
-            seeds_path=SEEDS, manifest_path=None, previous_state_path=bad,
-            pinned_pubkey_b64=None, now=NOW,
+            seeds_path=SEEDS,
+            manifest_path=None,
+            previous_state_path=bad,
+            pinned_pubkey_b64=None,
+            now=NOW,
         )
 
 
-def test_cli_writes_unsigned_state_and_summary(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cli_writes_unsigned_state_and_summary(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     monkeypatch.delenv("QDAY_SIGNING_KEY_B64", raising=False)
     monkeypatch.delenv("QDAY_PINNED_PUBKEY_B64", raising=False)
-    MANIFEST = signed_manifest(tmp_path)
+    manifest = signed_manifest(tmp_path)
     out = tmp_path / "clock_state.json"
     summary = tmp_path / "summary.md"
-    rc = refresh.main([
-        "--seeds", str(SEEDS), "--manifest", str(MANIFEST),
-        "--previous", str(tmp_path / "missing.json"),
-        "--out", str(out), "--summary", str(summary), "--allow-unsigned",
-    ])
+    rc = refresh.main(
+        [
+            "--seeds",
+            str(SEEDS),
+            "--manifest",
+            str(manifest),
+            "--previous",
+            str(tmp_path / "missing.json"),
+            "--out",
+            str(out),
+            "--summary",
+            str(summary),
+            "--allow-unsigned",
+        ]
+    )
     assert rc == 0
     assert out.exists() and summary.exists()
     assert "Q-day Clock refresh" in summary.read_text()
@@ -151,5 +212,15 @@ def test_cli_writes_unsigned_state_and_summary(tmp_path: Path, monkeypatch: pyte
 def test_cli_refuses_unsigned_without_flag(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("QDAY_SIGNING_KEY_B64", raising=False)
     with pytest.raises(RuntimeError, match="QDAY_SIGNING_KEY_B64"):
-        refresh.main(["--seeds", str(SEEDS), "--manifest", str(tmp_path / "none.json"),
-                      "--previous", str(tmp_path / "none2.json"), "--out", str(tmp_path / "o.json")])
+        refresh.main(
+            [
+                "--seeds",
+                str(SEEDS),
+                "--manifest",
+                str(tmp_path / "none.json"),
+                "--previous",
+                str(tmp_path / "none2.json"),
+                "--out",
+                str(tmp_path / "o.json"),
+            ]
+        )

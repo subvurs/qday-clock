@@ -33,12 +33,12 @@ from __future__ import annotations
 
 import argparse
 import base64
-import json
 import os
 import sys
 from dataclasses import dataclass, field
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from qday_clock.build import _load_previous_axes_readings
 from qday_clock.core.schemas import AxisId, ClockState, Signal
@@ -80,12 +80,13 @@ class RefreshReport:
             out[key] = (prev, cur, None if prev is None else cur - prev)
         return out
 
-    def gates_fired(self) -> list[dict]:
+    def gates_fired(self) -> list[dict[str, Any]]:
         return [g for g in self.state.gates_fired if isinstance(g, dict) and g.get("fired")]
 
     def flagged_axes(self) -> list[str]:
         return [
-            k for k, (_p, _c, d) in self.axis_deltas().items()
+            k
+            for k, (_p, _c, d) in self.axis_deltas().items()
             if d is not None and abs(d) >= AXIS_DELTA_FLAG
         ]
 
@@ -99,9 +100,14 @@ class RefreshReport:
             f"{s.confidence_band_hours_low:.1f}–{s.confidence_band_hours_high:.1f} h)",
             f"* signals: {self.n_seed_signals} seed + {self.n_manifest_signals} from "
             f"{self.n_manifest_articles} Curator articles"
-            + (f" (manifest {self.manifest_generated_at}, curator commit "
-               f"{(self.manifest_curator_commit or '')[:12]})" if self.manifest_generated_at else ""),
-            f"* manifest key: {'pinned' if self.pinned_pubkey else 'NOT pinned — trusted the manifest’s own key'}",
+            + (
+                f" (manifest {self.manifest_generated_at}, curator commit "
+                f"{(self.manifest_curator_commit or '')[:12]})"
+                if self.manifest_generated_at
+                else ""
+            ),
+            "* manifest key: "
+            + ("pinned" if self.pinned_pubkey else "NOT pinned — trusted the manifest’s own key"),
             "",
             "| axis | previous | now | delta | signals |",
             "|---|---|---|---|---|",
@@ -117,12 +123,16 @@ class RefreshReport:
         lines += ["", f"### Gates fired: {len(fired)}"]
         if fired:
             for g in fired:
-                lines.append(f"* `{g.get('name')}` on `{str(g.get('target', ''))[:16]}`: {g.get('reason', '')}")
+                target = str(g.get("target", ""))[:16]
+                lines.append(f"* `{g.get('name')}` on `{target}`: {g.get('reason', '')}")
         else:
             lines.append("* none")
         if self.previous_axes is None:
-            lines += ["", "_No previous clock_state.json found: step-change gates "
-                          "(MultiSourceConfirmation, AntiStiffness) could not run._"]
+            lines += [
+                "",
+                "_No previous clock_state.json found: step-change gates "
+                "(MultiSourceConfirmation, AntiStiffness) could not run._",
+            ]
         return "\n".join(lines) + "\n"
 
 
@@ -141,7 +151,7 @@ def run_refresh(
     gates run. A missing file is a cold start (reported, not an error); a
     malformed one raises, per CLAUDE.md §8.
     """
-    observed_at = now or datetime.now(tz=timezone.utc)
+    observed_at = now or datetime.now(tz=UTC)
     signals: list[Signal] = list(load_seed_signals(seeds_path))
     n_seed = len(signals)
 
@@ -190,13 +200,24 @@ def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="Recompute and sign clock_state.json")
     p.add_argument("--seeds", type=Path, default=Path("data/seed_signals.json"))
     p.add_argument("--manifest", type=Path, default=Path("_refresh/curator_manifest.json"))
-    p.add_argument("--previous", type=Path, default=Path("site/data/clock_state.json"),
-                   help="Currently published state (step-change baseline)")
+    p.add_argument(
+        "--previous",
+        type=Path,
+        default=Path("site/data/clock_state.json"),
+        help="Currently published state (step-change baseline)",
+    )
     p.add_argument("--out", type=Path, default=Path("site/data/clock_state.json"))
-    p.add_argument("--summary", type=Path, default=None,
-                   help="Write a markdown report here (used as the PR body)")
-    p.add_argument("--allow-unsigned", action="store_true",
-                   help="Dev only: write without a signature when no key is set")
+    p.add_argument(
+        "--summary",
+        type=Path,
+        default=None,
+        help="Write a markdown report here (used as the PR body)",
+    )
+    p.add_argument(
+        "--allow-unsigned",
+        action="store_true",
+        help="Dev only: write without a signature when no key is set",
+    )
     return p
 
 
@@ -230,9 +251,10 @@ def main(argv: list[str] | None = None) -> int:
         args.summary.write_text(report.to_markdown(), encoding="utf-8")
 
     s = report.state
+    flagged = ",".join(report.flagged_axes()) or "-"
     print(
         f"refresh: clock_score={s.clock_score:.4f} clock_hours={s.clock_hours:.2f} "
-        f"gates_fired={len(report.gates_fired())} flagged_axes={','.join(report.flagged_axes()) or '-'}"
+        f"gates_fired={len(report.gates_fired())} flagged_axes={flagged}"
     )
     gh_output = os.environ.get("GITHUB_OUTPUT")
     if gh_output:
@@ -240,7 +262,7 @@ def main(argv: list[str] | None = None) -> int:
             fh.write(f"clock_score={s.clock_score:.4f}\n")
             fh.write(f"clock_hours={s.clock_hours:.2f}\n")
             fh.write(f"gates_fired={len(report.gates_fired())}\n")
-            fh.write(f"flagged_axes={','.join(report.flagged_axes()) or '-'}\n")
+            fh.write(f"flagged_axes={flagged}\n")
     return 0
 
 

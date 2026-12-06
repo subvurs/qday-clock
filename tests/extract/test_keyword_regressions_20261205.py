@@ -39,11 +39,15 @@ def test_crystals_kyber_still_matches_pqc_axis() -> None:
 
 # --- Axis 5: binding timelines reach standardization tier ---------------
 
+
 def test_nist_ir_8547_final_is_standardization_tier() -> None:
-    title = ("NIST Releases Final IR 8547 Establishing Definitive Post-Quantum "
-             "Cryptography Transition Timeline and Deprecation Schedules")
-    summary = ("Classical public-key algorithms will be deprecated after 2030 "
-               "and disallowed after 2035.")
+    title = (
+        "NIST Releases Final IR 8547 Establishing Definitive Post-Quantum "
+        "Cryptography Transition Timeline and Deprecation Schedules"
+    )
+    summary = (
+        "Classical public-key algorithms will be deprecated after 2030 and disallowed after 2035."
+    )
     res = axis_pqc_migration.extract(title, summary)
     assert res is not None
     assert res.severity == "standardization"
@@ -51,8 +55,10 @@ def test_nist_ir_8547_final_is_standardization_tier() -> None:
 
 
 def test_nsa_cnsa_advisory_is_standardization_tier() -> None:
-    title = ("NSA Advises Immediate Acceleration of Post-Quantum Cryptography "
-             "Transition Ahead of 2027 CNSA 2.0 Procurement Mandate")
+    title = (
+        "NSA Advises Immediate Acceleration of Post-Quantum Cryptography "
+        "Transition Ahead of 2027 CNSA 2.0 Procurement Mandate"
+    )
     res = axis_pqc_migration.extract(title, "")
     assert res is not None
     assert res.severity == "standardization"
@@ -60,9 +66,12 @@ def test_nsa_cnsa_advisory_is_standardization_tier() -> None:
 
 # --- Axis 3: Toffoli-count and "qubits to break" phrasing ----------------
 
+
 def test_toffoli_phrasing_passes_resource_gate() -> None:
-    title = ("Reducing RSA-2048 Factoring Resources Below One Billion Toffolis "
-             "via LLM-Driven Verifiable Quantum Compilation")
+    title = (
+        "Reducing RSA-2048 Factoring Resources Below One Billion Toffolis "
+        "via LLM-Driven Verifiable Quantum Compilation"
+    )
     assert axis_resource_estimate.matches(title, "")
 
 
@@ -74,19 +83,25 @@ def test_qubits_to_break_phrasing_passes_resource_gate() -> None:
 
 # --- Axis 1 / Axis 4: logical-rate and code-family vocabulary -----------
 
+
 def test_hyperbolic_codes_pass_logical_gate() -> None:
     assert axis_logical_qubits.matches(
         "Google Quantum AI & DeepMind Demonstrate Modular Hyperbolic Codes "
-        "for Over 30x QEC Overhead Reduction", "")
+        "for Over 30x QEC Overhead Reduction",
+        "",
+    )
 
 
 def test_magic_state_cultivation_passes_logical_gate() -> None:
     assert axis_logical_qubits.matches(
-        "Efficient and Addressable Magic State Cultivation on High-Rate Codes", "")
+        "Efficient and Addressable Magic State Cultivation on High-Rate Codes", ""
+    )
 
 
 def test_logical_error_rate_phrasing_passes_error_gate() -> None:
     title = "Quantinuum Demonstrates 99.9995% Logical Memory Fidelity on Helios"
-    summary = ("achieving a logical error rate of 5 \u00d7 10-6 per syndrome-extraction "
-               "round on a distance-7 code, with a suppression factor of 12")
+    summary = (
+        "achieving a logical error rate of 5 \u00d7 10-6 per syndrome-extraction "
+        "round on a distance-7 code, with a suppression factor of 12"
+    )
     assert axis_error_rate.matches(title, summary)

@@ -58,8 +58,14 @@ def test_one_million_qubit_anchor() -> None:
 
 
 def test_twenty_million_qubit_ceiling() -> None:
-    """20M qubits == Gidney-Ekera RSA-2048 estimate → 1.0."""
-    res = extract("20,000,000 physical qubits required for RSA-2048", "")
+    """20M qubits (the Gidney-Ekera-scale count) → 1.0 on the anchor map.
+
+    Changed 2026-12-07: the old input text was itself an RSA-2048
+    resource estimate ("required for RSA-2048"), which axis 2 now
+    correctly refuses (that is axis 3's job). The anchor mapping is
+    exercised with demonstration phrasing instead.
+    """
+    res = extract("Vendor unveils a system with 20,000,000 physical qubits", "")
     assert res is not None
     assert res.n_qubits == 20_000_000
     assert res.normalized_value == 1.0

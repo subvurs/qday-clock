@@ -305,9 +305,11 @@ def test_classify_article_axis5_extracts_pqc_pilot() -> None:
     assert sig.evidence_class == EvidenceClass.POLICY
 
 
-def test_classify_article_axis5_bare_mention_floors_at_one_tenth() -> None:
-    """Axis-5 is the only axis that always produces a reading once the
-    keyword gate fires — bare mentions floor at 0.1, not None."""
+def test_classify_article_axis5_bare_mention_yields_no_signal() -> None:
+    """Changed 2026-12-07 (CHANGELOG 0.3.1): the extractor still reports
+    the ``mention`` tier, but the router no longer turns it into a
+    signal. Bare mentions were 124 of 164 axis-5 signals on the
+    2026-12-06 manifest and dragged the inverse axis toward 0.1."""
     sig = classify_article_axis5(
         _article(
             post_id="bare1",
@@ -317,8 +319,7 @@ def test_classify_article_axis5_bare_mention_floors_at_one_tenth() -> None:
         ),
         observed_at=_FIXED_OBS,
     )
-    assert sig is not None
-    assert sig.normalized_value == pytest.approx(0.1)
+    assert sig is None
 
 
 def test_classify_manifest_emits_multi_axis_signals_per_article() -> None:

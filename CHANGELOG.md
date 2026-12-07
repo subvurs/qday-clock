@@ -9,6 +9,81 @@ with project-specific sections for `Gate fires` and `Reversals`.
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-12-07
+
+### Fixed — resource estimates no longer read as demonstrated qubit counts
+
+Axes 1 (logical qubits) and 2 (physical scaling) now return no signal
+when the text reads as a resource estimate or requirement
+(`keywords.RESOURCE_ESTIMATE_CONTEXT_PHRASES`) and carries no
+demonstration language (`keywords.DEMONSTRATION_PHRASES`). The trigger
+was arXiv 2026-12-03 "Improved quantum algorithm for factoring integers
+with Jacobi symbol": "about 1900 logical qubits" for a 960-bit
+structured-factoring estimate became a hardware-class 0.7 on axis 1
+(and the count regex, lacking a word boundary, read it as 900). The
+same mechanism had put "Alice & Bob Estimates 22,593 Qubits to Break
+RSA-2048" on axis 2 at 0.45 even though axis 3 already scored it at
+1.0. Eight axis-1/2 signals drop on the 2026-12-06 manifest; the
+Jacobi paper now produces no signal at all (its estimate is not an
+RSA-2048 or ECC-256 number, so axis 3 correctly ignores it).
+
+Evidence class: an arXiv preprint tagged `hardware` by the Curator is
+HARDWARE evidence only when it reports a device result; otherwise it is
+THEORY (or SIMULATION), never POLICY. This changes labels, not weights:
+18 axis-1 and 7 axis-2 signals relabel from hardware to theory. Honest
+limit: "we demonstrate" also appears in simulation papers, so some
+decoder and simulation preprints still carry the hardware label. See
+"Noted" below.
+
+Test `test_twenty_million_qubit_ceiling` used an RSA-2048 estimate as
+its axis-2 input; the anchor mapping is now exercised with
+demonstration phrasing (the old text is exactly what axis 2 must refuse).
+
+### Changed — axis 5 bare mentions produce no signal
+
+`classify_article_axis5` drops the `mention` tier (0.1). On the
+2026-12-06 manifest 124 of 164 axis-5 signals were bare mentions,
+mostly vendor press releases; their weight pulled the inverse axis
+toward 0.1 during the largest migration-news week of the year, moving
+the clock toward midnight. The extractor still tiers mentions (sources
+page); they contribute nothing. An axis with only mentions reads 0.0,
+the cold-start value. Test
+`test_classify_article_axis5_bare_mention_floors_at_one_tenth` becomes
+`..._yields_no_signal` with the rationale in its docstring.
+
+### Measured effect (2026-12-06 manifest, 3,280 articles, vs the published 2026-12-07 state)
+
+| axis | before | after | signals |
+|---|---|---|---|
+| logical_qubits | 0.537 | 0.539 | 59 → 52 |
+| physical_scaling | 0.113 | 0.065 | 38 → 33 |
+| resource_estimate | 0.748 | 0.748 | 3 → 3 |
+| error_rate | 0.228 | 0.228 | 41 → 41 |
+| pqc_migration | 0.174 | 0.410 | 164 → 40 |
+
+Clock 15.43 → **18.43 h** (+3.0 h). No step-change gate fires: the
+axis-5 step of +0.236 has five independent sources (MultiSource passes)
+and is under the 0.4 AntiStiffness limit. The auto-publish breaker
+**will hold this refresh for review** (limit 2.0 h/day); that is the
+breaker doing its job on a methodology change.
+
+### Noted — not changed
+
+- **Axis-5 weight: docs say 0.15, code uses 0.5.** METHODOLOGY §3/§4
+  state axis 5 subtracts with weight 0.15; `RubricWeights.default()`
+  has `pqc_subtraction=0.5`, the dashboard shows 0.50, and
+  `axis_pqc_migration.py` documents 0.5. They have disagreed since
+  v0.1. With the documented 0.15 the same inputs give **14.99 h**,
+  i.e. almost no change from 15.43 h: nearly all of today's +3.0 h
+  move is the 0.5 coefficient amplifying the axis-5 correction, not
+  the correction itself. Mark's call; flagged in METHODOLOGY.
+- Decoder, compiler, and simulation preprints that say "we demonstrate"
+  still count on axis 1 at up to 0.7 (e.g. "Real-time decoder for a
+  MegaQuOp quantum computer", "PRISM compiler", "Scaling classical
+  hardware for real-time QEC"). Axis 1 is meant to read demonstrated
+  logical-qubit progress; a demonstration gate for preprints would be
+  the next step and is a methodology change, so it is not in 0.3.1.
+
 ## [0.3.0] — 2026-12-06
 
 ### Added — Posture reading (second artifact, pre-registered rubric)

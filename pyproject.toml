@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qday-clock"
-version = "0.3.0"
+version = "0.3.1"
 description = "Evidence-driven Q-day reading: how close are cryptographically-relevant quantum computers (CRQCs)?"
 readme = "README.md"
 license = { file = "LICENSE" }

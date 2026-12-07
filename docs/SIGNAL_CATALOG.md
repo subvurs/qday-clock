@@ -34,6 +34,29 @@ content. See `tests/extract/test_keyword_boundary.py`.
 
 ---
 
+## 2026-12-07 revision — estimate context, preprint evidence class, axis-5 mentions
+
+- Axes 1 and 2 return no signal when `RESOURCE_ESTIMATE_CONTEXT_PHRASES`
+  hits and `DEMONSTRATION_PHRASES` does not (`keywords.py`). Trigger:
+  arXiv 2026-12-03 "Improved quantum algorithm for factoring integers
+  with Jacobi symbol" scored 0.7 on axis 1 as hardware evidence from the
+  phrase "about 1900 logical qubits" (also mis-read as 900 by a regex
+  without a word boundary; fixed). Same mechanism removed from axis 2:
+  "Alice & Bob Estimates 22,593 Qubits to Break RSA-2048" (still an
+  axis-3 signal at 1.0), Iceberg Quantum's architecture estimate, and
+  six others.
+- `_classify_evidence`: an arXiv source tagged `hardware` is HARDWARE
+  only with demonstration language; preprints are never POLICY.
+- Axis 5: the `mention` tier (0.1) no longer becomes a signal.
+
+Measured on the 2026-12-06 manifest (3,280 articles) against the
+published 2026-12-07 state: signals 288 → 152; logical_qubits 0.537 →
+0.539 (59 → 52 signals, 18 relabelled theory), physical_scaling 0.113 →
+0.065 (38 → 33), resource_estimate and error_rate unchanged,
+pqc_migration 0.174 → 0.410 (164 → 40). Clock 15.43 → 18.43 h with the
+code's 0.5 axis-5 coefficient; it would be 14.99 h with the 0.15 the
+methodology documents (see CHANGELOG 0.3.1).
+
 ## 2026-12-05 keyword revision (all axes)
 
 Audit against the 2026-12-05 Curator manifest (2,820 articles): the

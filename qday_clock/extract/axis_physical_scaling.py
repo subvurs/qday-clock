@@ -32,7 +32,12 @@ import math
 import re
 from dataclasses import dataclass
 
-from qday_clock.extract.keywords import PHYSICAL_SCALING_KEYWORDS, keyword_hit
+from qday_clock.extract.keywords import (
+    PHYSICAL_SCALING_KEYWORDS,
+    has_demonstration_language,
+    is_resource_estimate_context,
+    keyword_hit,
+)
 
 #: Patterns for "N qubit(s)" / "N-qubit" / "N physical qubits" with
 #: thousands-comma tolerance. The qubit count is anchored to its unit
@@ -82,6 +87,13 @@ def extract(title: str, summary: str) -> PhysicalScalingExtraction | None:
         return None
 
     blob = f"{title}\n{summary}"
+
+    # 2026-12-07: same guard as axis 1. "22,593 qubits to break RSA-2048"
+    # is a resource estimate (axis 3 already scores it), not a scaling
+    # demonstration.
+    if is_resource_estimate_context(blob) and not has_demonstration_language(blob):
+        return None
+
     n = _largest_qubit_count(blob)
     if n is None:
         return None

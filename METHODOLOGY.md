@@ -53,6 +53,15 @@ Anchor mapping:
 - `0.9` ← multi-logical-qubit algorithms at low logical error rate
 - `1.0` ← Shor on >2048-bit RSA on real hardware
 
+**Demonstrations only (2026-12-07).** A qubit count that appears
+inside a resource estimate or requirement ("needs about 1,900 logical
+qubits", "22,593 qubits to break RSA-2048") is not a demonstration and
+produces no axis-1 or axis-2 signal unless the text also reports a
+result obtained on a device. Resource estimates are axis 3's job. An
+arXiv preprint tagged `hardware` by the Curator is `hardware`-class
+evidence only when it reports a device result; otherwise it is
+`theory` (or `simulation`).
+
 ### Axis 2 — Physical qubit scaling (weight 0.15)
 
 Largest physical-qubit machines online, gate fidelity at scale,
@@ -120,6 +129,25 @@ crypto-agility audits.
 Keywords: `Kyber`, `Dilithium`, `SPHINCS+`, `ML-KEM`, `ML-DSA`,
 `CRYSTALS`, `PQC migration`, `crypto-agility`, `hybrid TLS`, `BSI`,
 `NSA`, `NIST`.
+
+**Bare mentions do not count (2026-12-07).** The extractor still tiers
+every PQC keyword hit (mention 0.1 / standardization 0.3 / pilot 0.5 /
+broad 0.7 / mandate 1.0), but the `mention` tier produces no signal. On
+the 2026-12-06 manifest 124 of 164 axis-5 signals were bare mentions,
+mostly vendor press releases, and the confidence-weighted mean they
+pulled toward 0.1 *fell* during the largest PQC-migration news week of
+the year, which moved the clock toward midnight because this axis is
+subtracted. A mention is information for the sources page; it is not
+deployment. An axis with only mentions reads 0.0, the same
+threat-conservative value as the cold start.
+
+**Known inconsistency (flagged 2026-12-07, not changed).** This table
+and §4 say axis 5 subtracts with weight 0.15. The code
+(`RubricWeights.default().pqc_subtraction`) subtracts with 0.5, the
+dashboard displays 0.50, and `axis_pqc_migration.py` documents 0.5. The
+two have disagreed since v0.1. Which value is intended is Mark's call;
+until it is made, axis 5 is the single most heavily weighted axis on the
+clock.
 
 Mosca's-inequality role: Axis 5 feeds the `x + z` side of Mosca's
 inequality (migration time + secrecy lifetime). Axes 1–4 feed `y`

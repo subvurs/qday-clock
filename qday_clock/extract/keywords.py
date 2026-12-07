@@ -197,3 +197,112 @@ def keyword_hit(text: str, keywords: tuple[str, ...]) -> bool:
     case-insensitive regardless.
     """
     return any(_compile_keyword(kw).search(text) for kw in keywords)
+
+
+# ---------------------------------------------------------------------------
+# Context detectors (2026-12-07)
+# ---------------------------------------------------------------------------
+
+#: Phrases that mark a qubit count as a *requirement or estimate* rather
+#: than a demonstrated capability. Axis 1 (logical qubits) and axis 2
+#: (physical scaling) refuse to emit a signal when one of these is present
+#: and no demonstration language is, because the number describes what a
+#: future machine would need, not what any machine has done. Axis 3 owns
+#: resource estimates. Trigger case: arXiv 2026-12-03 "Improved quantum
+#: algorithm for factoring integers with Jacobi symbol" ("about 1900
+#: logical qubits" for a 960-bit structured factoring estimate) read as a
+#: hardware-class 0.7 on axis 1.
+RESOURCE_ESTIMATE_CONTEXT_PHRASES: tuple[str, ...] = (
+    "resource estimate",
+    "resource estimates",
+    "resource estimation",
+    "resource reduction",
+    "resource count",
+    "resource counts",
+    "resource analysis",
+    "would require",
+    "would need",
+    "requires about",
+    "requires roughly",
+    "requires approximately",
+    "require about",
+    "require roughly",
+    "needs about",
+    "need about",
+    "qubits needed",
+    "qubits required",
+    "qubits to break",
+    "qubits to factor",
+    "to factor",
+    "factoring",
+    "factorization",
+    "break rsa",
+    "rsa-2048",
+    "rsa 2048",
+    "quantum advantage for",
+    "expect quantum advantage",
+    "toffoli",
+    "t-count",
+    "t count",
+    "gate count",
+    "gate-count",
+    "space-time",
+    "spacetime volume",
+    "runtime estimate",
+    "cost estimate",
+    "overhead estimate",
+    "architecture would",
+    "estimates that",
+    "we estimate",
+)
+
+#: Phrases that mark a text as reporting something *done on a device*.
+#: Their presence overrides the resource-estimate guard above and is what
+#: keeps a preprint in the ``hardware`` evidence class (see
+#: ``classifier._classify_evidence``).
+DEMONSTRATION_PHRASES: tuple[str, ...] = (
+    "we demonstrate",
+    "demonstrates",
+    "demonstrated",
+    "demonstration of",
+    "experimentally",
+    "experimental demonstration",
+    "experimental realization",
+    "we report",
+    "we observe",
+    "we measure",
+    "measured",
+    "realized on",
+    "realised on",
+    "implemented on",
+    "executed on",
+    "running on",
+    "on our processor",
+    "on the processor",
+    "on a superconducting processor",
+    "on a trapped-ion",
+    "on a neutral-atom",
+    "on ibm",
+    "on google",
+    "on quantinuum",
+    "on ionq",
+    "on quera",
+    "on pasqal",
+    "on the device",
+    "on a device",
+    "on-device",
+    "commissioned",
+    "unveils",
+    "launches",
+    "ships",
+)
+
+
+def is_resource_estimate_context(text: str) -> bool:
+    """True when ``text`` reads as a resource estimate / requirement."""
+    return keyword_hit(text.lower(), RESOURCE_ESTIMATE_CONTEXT_PHRASES)
+
+
+def has_demonstration_language(text: str) -> bool:
+    """True when ``text`` reports a result obtained on a device."""
+    return keyword_hit(text.lower(), DEMONSTRATION_PHRASES)

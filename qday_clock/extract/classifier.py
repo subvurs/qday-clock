@@ -47,6 +47,7 @@ from qday_clock.extract import (
     axis_pqc_migration,
     axis_resource_estimate,
 )
+from qday_clock.extract.keywords import has_demonstration_language
 
 # Topic-tag → evidence-class mapping. Lookups are case-insensitive
 # against the Curator-side ContentTopic enum string values.
@@ -73,7 +74,19 @@ def _classify_evidence(article: CuratorArticleRef) -> EvidenceClass:
     """
     topics = {t.lower() for t in article.topics}
     if "hardware" in topics:
-        return EvidenceClass.HARDWARE
+        # 2026-12-07: the Curator's ``hardware`` topic tag is thematic,
+        # not evidential — an arXiv algorithm or decoder paper that talks
+        # about hardware gets it too. A preprint earns HARDWARE only when
+        # it reports something done on a device; otherwise it falls
+        # through to the theory/policy mapping below. Non-arXiv sources
+        # (vendor and press reports of demonstrations) keep the tag.
+        is_preprint = article.source.lower().startswith("arxiv")
+        if not is_preprint or has_demonstration_language(f"{article.title}\n{article.summary}"):
+            return EvidenceClass.HARDWARE
+    # A preprint is never POLICY evidence, whatever the Curator's topic
+    # tags say; it is theory (or a simulation study).
+    if article.source.lower().startswith("arxiv"):
+        return EvidenceClass.SIMULATION if "simulation" in topics else EvidenceClass.THEORY
     for key in (
         "policy",
         "cryptography",
@@ -236,13 +249,18 @@ def classify_article_axis5(
 ) -> Signal | None:
     """Route one article through the axis-5 (PQC migration) extractor.
 
-    Unlike axes 1-4, axis 5 returns a non-None reading on every
-    keyword-gate match (even bare mentions floor at 0.1). The clock
-    combination layer subtracts axis_5 (inverse polarity); raw_value
-    here is the severity tier's float magnitude.
+    The extractor reports a severity tier for every keyword match; this
+    router turns tiers into signals. Since 2026-12-07 the ``mention``
+    tier (0.1) produces **no signal**: on the 2026-12-06 manifest 124 of
+    164 axis-5 signals were bare mentions, mostly vendor press releases,
+    and the confidence-weighted mean they pulled toward 0.1 fell during
+    the biggest PQC-migration news week of the year — moving the clock
+    toward midnight because the axis is subtracted. A mention is not
+    deployment; it now contributes nothing, and an axis with only
+    mentions reads 0.0 (the threat-conservative cold-start value).
     """
     extraction = axis_pqc_migration.extract(article.title, article.summary)
-    if extraction is None:
+    if extraction is None or extraction.severity == "mention":
         return None
     return _build_signal(
         article,

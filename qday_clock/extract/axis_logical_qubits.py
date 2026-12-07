@@ -20,7 +20,12 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from qday_clock.extract.keywords import LOGICAL_QUBIT_KEYWORDS, keyword_hit
+from qday_clock.extract.keywords import (
+    LOGICAL_QUBIT_KEYWORDS,
+    has_demonstration_language,
+    is_resource_estimate_context,
+    keyword_hit,
+)
 
 #: Match e.g. "distance-7", "d = 7", "code distance 11"
 _DISTANCE_PATTERNS: tuple[re.Pattern[str], ...] = (
@@ -29,8 +34,9 @@ _DISTANCE_PATTERNS: tuple[re.Pattern[str], ...] = (
     re.compile(r"code distance\s+(\d{1,2})", re.IGNORECASE),
 )
 
-#: Match e.g. "12 logical qubits", "multiple logical qubits"
-_LOGICAL_COUNT_PATTERN = re.compile(r"(\d{1,3})\s+logical\s+qubits?", re.IGNORECASE)
+#: Match e.g. "12 logical qubits", "1900 logical qubits". The leading
+#: ``\b`` matters: without it "1900 logical qubits" matched as "900".
+_LOGICAL_COUNT_PATTERN = re.compile(r"\b(\d{1,4})\s+logical\s+qubits?", re.IGNORECASE)
 
 
 @dataclass(frozen=True)
@@ -60,6 +66,15 @@ def extract(title: str, summary: str) -> LogicalQubitExtraction | None:
         return None
 
     blob = f"{title}\n{summary}"
+
+    # 2026-12-07: a qubit count inside a resource estimate ("needs about
+    # 1900 logical qubits", "qubits to factor RSA-2048") is a requirement,
+    # not a demonstration. Axis 3 owns those; emitting an axis-1 signal
+    # here read algorithm papers as hardware progress. Demonstration
+    # language overrides the guard so real device results still count.
+    if is_resource_estimate_context(blob) and not has_demonstration_language(blob):
+        return None
+
     distance = _first_distance(blob)
     n_logical = _logical_count(blob)
 
@@ -102,7 +117,7 @@ def _logical_count(blob: str) -> int | None:
             n = int(m.group(1))
         except ValueError:
             return None
-        if 1 <= n <= 999:
+        if 1 <= n <= 9999:
             return n
     return None
 

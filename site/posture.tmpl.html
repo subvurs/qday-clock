@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Posture — Q-day Clock</title>
+  <meta name="description" content="How urgently are actors with privileged information behaving? A reading of costly, dated, public actions, scored under a pre-registered rubric. Separate from the capability clock.">
+  <link rel="stylesheet" href="assets/clock.css">
+</head>
+<body>
+  <header>
+    <h1>Posture reading</h1>
+    <p class="tagline">Costly actions by informed actors. This is a reading of behavior, not of hardware.</p>
+    <p><a href="index.html">&larr; Back to the clock</a></p>
+  </header>
+
+  <main>
+    <section class="posture-summary">
+      <h2>Current posture</h2>
+      <p class="posture-headline">
+        <span class="posture-badge posture-{{ posture.posture_label }}">{{ posture.posture_label }}</span>
+        <span class="posture-number">{{ "%.2f"|format(posture.posture_reading) }}</span>
+        <span class="posture-band">band {{ "%.2f"|format(posture.confidence_band_low) }} &ndash; {{ "%.2f"|format(posture.confidence_band_high) }}</span>
+      </p>
+      {% if posture.label_capped %}
+      <p class="axis-note"><em>Label capped:</em> fewer than three distinct actors have a contribution of 0.20 or more, so the label is held at "elevated" regardless of the number (rubric §7).</p>
+      {% endif %}
+      <p class="verbal">{{ gap_sentence }}</p>
+      <table class="dashboard-readout">
+        <tbody>
+          <tr><th scope="row">Events in the 365-day window</th><td>{{ posture.n_events_in_window }}</td></tr>
+          <tr><th scope="row">Distinct actors</th><td>{{ posture.n_independent_actors }}</td></tr>
+          <tr><th scope="row">Capability clock at this reading</th><td>{% if posture.capability_clock_hours is not none %}{{ "%.2f"|format(posture.capability_clock_hours) }} h to midnight{% else %}&mdash;{% endif %}</td></tr>
+          <tr><th scope="row">Rubric version</th><td><code>{{ posture.rubric_version }}</code></td></tr>
+          <tr><th scope="row">Generated</th><td>{{ posture.generated_at.strftime('%Y-%m-%d %H:%M UTC') }}</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="posture-confound">
+      <h2>Read this before the number</h2>
+      <p>
+        The capability clock on the <a href="index.html">front page</a> reads demonstrated public
+        evidence and is blind, on purpose, to findings that are asserted but not shown. This page
+        reads something else: what actors who may hold non-public information actually
+        <em>do</em>. Only costly, dated, publicly verifiable actions count. A warning with no
+        commitment scores zero. The action is the evidence; the knowledge behind it is an
+        inference.
+      </p>
+      <p>
+        <strong>Confound.</strong> Costly action is also driven by regulation, liability,
+        procurement cycles, and marketing. A high posture reading is not evidence that a quantum
+        computer exists or is near. It never changes the capability clock.
+      </p>
+    </section>
+
+    <section class="posture-events" aria-labelledby="events-heading">
+      <h2 id="events-heading">Events setting the reading</h2>
+      <p>The five largest contributions, each <code>action × actor weight × confidence × decay</code>. The reading is their sum divided by five, so one event alone cannot exceed 0.20.</p>
+      {% if posture.top_contributions %}
+      <table class="signals-table">
+        <caption>Top contributions</caption>
+        <thead>
+          <tr>
+            <th scope="col">Date</th>
+            <th scope="col">Actor</th>
+            <th scope="col">Action</th>
+            <th scope="col">Tier</th>
+            <th scope="col">Actor wt</th>
+            <th scope="col">Conf.</th>
+            <th scope="col">Contribution</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in posture.top_contributions %}
+          <tr id="{{ s.event_id }}">
+            <td>{{ s.published_at.strftime('%Y-%m-%d') }}</td>
+            <td>{{ s.actor }}</td>
+            <td><a href="{{ s.url }}">{{ s.title }}</a></td>
+            <td><code>{{ s.action_kind }}</code> {{ "%.1f"|format(s.action_score) }}</td>
+            <td>{{ "%.1f"|format(s.actor_weight) }}</td>
+            <td>{{ "%.1f"|format(s.confidence) }}</td>
+            <td>{{ "%.3f"|format(s.contribution) }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="sources-empty">No events in the window. Posture is routine by construction.</p>
+      {% endif %}
+      <p>All reviewed events, including statements scored at zero and superseded records, are in <a href="https://github.com/subvurs/qday-clock/blob/main/data/posture_events.json"><code>data/posture_events.json</code></a>.</p>
+    </section>
+
+    <section class="dashboard-gates" aria-labelledby="posture-gates-heading">
+      <h2 id="posture-gates-heading">Gates fired this reading</h2>
+      {% if posture.gates_fired %}
+      <table class="gates-table">
+        <thead><tr><th scope="col">Gate</th><th scope="col">Target</th><th scope="col">Reason</th></tr></thead>
+        <tbody>
+          {% for g in posture.gates_fired %}
+          <tr><td><code>{{ g.name }}</code></td><td>{{ g.target }}</td><td>{{ g.reason }}</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+      {% else %}
+      <p class="gates-empty">No gates fired in this reading.</p>
+      {% endif %}
+    </section>
+
+    <section class="posture-rubric" id="rubric">
+      <h2>The rubric, in brief</h2>
+      <p>
+        Pre-registered and frozen before any event was scored; the full text with change history is
+        <a href="https://github.com/subvurs/qday-clock/blob/main/docs/POSTURE_RUBRIC.md"><code>docs/POSTURE_RUBRIC.md</code></a>.
+        It was written during the week of the December 2026 events it first scores, and says so.
+      </p>
+      <table class="axes-table">
+        <caption>Action tiers</caption>
+        <thead><tr><th scope="col">Tier</th><th scope="col">Score</th><th scope="col">Means</th></tr></thead>
+        <tbody>
+          <tr><td>statement</td><td>0.0</td><td>Support, warning, or advisory with no dated commitment and no directive to systems under the actor's remit.</td></tr>
+          <tr><td>commitment</td><td>0.2</td><td>Own systems committed to a dated migration three or more years out.</td></tr>
+          <tr><td>acceleration</td><td>0.4</td><td>Existing commitment pulled forward by a year or more; or an immediate-action directive without a new deadline.</td></tr>
+          <tr><td>breaking_change</td><td>0.7</td><td>Breaking change shipped or scheduled within 18 months; own systems fully migrated within 12 months; or a mandatory order with compliance inside 24 months.</td></tr>
+          <tr><td>emergency</td><td>1.0</td><td>Immediate revocation or disabling in production, or an emergency directive with compliance inside 90 days.</td></tr>
+        </tbody>
+      </table>
+      <table class="axes-table">
+        <caption>Actor weights (likely access to non-public information)</caption>
+        <thead><tr><th scope="col">Actor class</th><th scope="col">Weight</th></tr></thead>
+        <tbody>
+          <tr><td>Signals-intelligence or national cyber authority</td><td>1.0</td></tr>
+          <tr><td>Frontier AI lab with a cryptanalysis programme</td><td>0.8</td></tr>
+          <tr><td>Browser root program, CA, or CDN operator</td><td>0.7</td></tr>
+          <tr><td>Standards body</td><td>0.6</td></tr>
+          <tr><td>Financial regulator or central bank</td><td>0.5</td></tr>
+          <tr><td>Enterprise vendor or integrator</td><td>0.2</td></tr>
+        </tbody>
+      </table>
+      <p>
+        Confidence is 1.0 with the actor's own publication linked, 0.7 with two or more independent
+        reports, 0.4 with one. Decay is flat for 180 days and linear to zero at 365. Labels:
+        routine below 0.15, elevated to 0.40, urgent to 0.70, emergency above. These are posture
+        words, not probabilities or dates.
+      </p>
+    </section>
+
+    <section class="links">
+      <p>
+        <a href="index.html">Back to the clock</a> &middot;
+        <a href="dashboard.html">Dashboard</a> &middot;
+        <a href="sources.html">Sources</a> &middot;
+        <a href="methodology.html">Methodology</a> &middot;
+        <a href="about.html">About</a>
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    <p>This is a reading of public records of actions taken; it is not a prediction, a probability, or financial / security advice. The signed artifact is <code>data/posture_state.json</code>.</p>
+    <p>Rubric: <a href="{{ posture.rubric_url }}">{{ posture.rubric_url }}</a></p>
+  </footer>
+</body>
+</html>

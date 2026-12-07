@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "qday-clock"
-version = "0.2.5"
+version = "0.3.0"
 description = "Evidence-driven Q-day reading: how close are cryptographically-relevant quantum computers (CRQCs)?"
 readme = "README.md"
 license = { file = "LICENSE" }
@@ -44,6 +44,7 @@ packages = [
     "qday_clock.score",
     "qday_clock.render",
     "qday_clock.verify",
+    "qday_clock.posture",
 ]
 
 [tool.pytest.ini_options]

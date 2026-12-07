@@ -54,12 +54,19 @@ from qday_clock.core.schemas import ClockState, Signal
 from qday_clock.core.signing import SigningKey
 from qday_clock.core.time import to_utc
 from qday_clock.ingest.seed_signals import load_seed_signals
-from qday_clock.render.manifest import append_history, write_signed_manifest
+from qday_clock.posture import compute_posture_state, load_posture_events
+from qday_clock.posture.schemas import PostureState
+from qday_clock.render.manifest import (
+    append_history,
+    write_signed_manifest,
+    write_signed_payload,
+)
 from qday_clock.render.templates import (
     render_about,
     render_dashboard,
     render_index,
     render_methodology,
+    render_posture,
     render_sources,
 )
 from qday_clock.score.clock import compute_clock_state
@@ -71,6 +78,7 @@ _PACKAGE_DIR = Path(__file__).resolve().parent
 _REPO_ROOT = _PACKAGE_DIR.parent
 _DEFAULT_SITE_DIR = _REPO_ROOT / "site"
 _DEFAULT_SEED_SIGNALS = _REPO_ROOT / "data" / "seed_signals.json"
+_DEFAULT_POSTURE_EVENTS = _REPO_ROOT / "data" / "posture_events.json"
 _DEFAULT_METHODOLOGY = _REPO_ROOT / "METHODOLOGY.md"
 
 #: All HTML pages emitted by a build, in dependency order.
@@ -80,6 +88,7 @@ _PAGES: tuple[str, ...] = (
     "about.html",
     "dashboard.html",
     "sources.html",
+    "posture.html",
 )
 
 #: Env-var name for the base64-encoded raw Ed25519 private key. The
@@ -99,6 +108,11 @@ class BuildConfig:
 
     site_dir: Path = field(default_factory=lambda: _DEFAULT_SITE_DIR)
     seed_signals_path: Path = field(default_factory=lambda: _DEFAULT_SEED_SIGNALS)
+    #: Reviewed costly-action events for the posture reading (v0.3). A
+    #: missing file disables the posture reading (pages render without
+    #: the toggle) rather than failing the build, so pre-v0.3 layouts
+    #: and tests keep working; the shipped repo always has it.
+    posture_events_path: Path = field(default_factory=lambda: _DEFAULT_POSTURE_EVENTS)
     methodology_path: Path = field(default_factory=lambda: _DEFAULT_METHODOLOGY)
     signing_key_file: Path | None = None
     signing_key_b64_env: str = SIGNING_KEY_B64_ENV
@@ -127,6 +141,8 @@ class BuildReport:
     history_path: Path
     rendered_pages: tuple[Path, ...]
     used_ephemeral_key: bool
+    posture: PostureState | None = None
+    posture_path: Path | None = None
 
 
 # ---------------------------------------------------------------------------
@@ -236,6 +252,62 @@ def _load_previous_axes_readings(manifest_path: Path) -> dict[str, float] | None
     return out
 
 
+def _load_previous_posture_reading(path: Path) -> float | None:
+    """Previous published posture reading, for the posture AntiStiffnessGate.
+    Missing file = cold start (None); malformed file = hard error (§8)."""
+    if not path.exists():
+        return None
+    try:
+        payload = json.loads(path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise IngestError(
+            f"existing posture_state.json is not valid JSON: {path}: {exc}",
+            error_code="build.previous_posture_bad_json",
+        ) from exc
+    reading = payload.get("posture_reading") if isinstance(payload, dict) else None
+    if not isinstance(reading, int | float):
+        raise IngestError(
+            f"existing posture_state.json missing 'posture_reading': {path}",
+            error_code="build.previous_posture_no_reading",
+        )
+    return float(reading)
+
+
+def compute_posture_for_build(
+    config: BuildConfig,
+    state: ClockState,
+    posture_path: Path,
+) -> PostureState | None:
+    """Produce the posture reading for a build, or ``None`` when the
+    events file is absent.
+
+    In ``use_committed_state`` mode the committed ``posture_state.json``
+    (produced by the refresh workflow) is the source of truth, exactly
+    as for the clock state. If it is missing but the events file exists,
+    the posture is computed here as a cold start so the first deploy
+    after v0.3 does not fail.
+    """
+    if config.use_committed_state and posture_path.exists():
+        try:
+            payload = json.loads(posture_path.read_text(encoding="utf-8"))
+        except json.JSONDecodeError as exc:
+            raise IngestError(
+                f"committed posture_state.json is not valid JSON: {posture_path}: {exc}",
+                error_code="build.committed_posture_bad_json",
+            ) from exc
+        return PostureState.model_validate(payload)
+    if not config.posture_events_path.exists():
+        return None
+    events = load_posture_events(config.posture_events_path)
+    return compute_posture_state(
+        events,
+        now=config.now,
+        previous_reading=_load_previous_posture_reading(posture_path),
+        capability_clock_hours=state.clock_hours,
+        capability_generated_at=state.generated_at,
+    )
+
+
 # ---------------------------------------------------------------------------
 # Build
 # ---------------------------------------------------------------------------
@@ -304,6 +376,10 @@ def build_site(config: BuildConfig) -> BuildReport:
             previous_axes_readings=previous_axes,
         )
 
+    # ---- 2b. Posture reading (v0.3) ----------------------------------
+    posture_path = config.site_dir / "data" / "posture_state.json"
+    posture = compute_posture_for_build(config, state, posture_path)
+
     # ---- 3. Sign + persist manifest ---------------------------------
     # In use_committed_state mode this re-signs the committed state with
     # the deploy-time production signing key. The deployed pubkey is
@@ -312,6 +388,8 @@ def build_site(config: BuildConfig) -> BuildReport:
     # overwritten here.
     signing_key, used_ephemeral = _load_signing_key(config)
     canonical_sha = write_signed_manifest(state, manifest_path, signing_key)
+    if posture is not None:
+        write_signed_payload(posture, posture_path, signing_key)
 
     # ---- 4. Append history -------------------------------------------
     history_path = config.site_dir / "data" / "history.jsonl"
@@ -330,8 +408,19 @@ def build_site(config: BuildConfig) -> BuildReport:
 
     methodology_text = _read_methodology(config.methodology_path)
 
+    posture_for_render: PostureState | None = None
+    if posture is not None:
+        posture_for_render = PostureState.model_validate(
+            json.loads(posture_path.read_text(encoding="utf-8"))
+        )
+
     rendered: list[Path] = []
-    rendered.append(_write(config.site_dir / "index.html", render_index(state_for_render)))
+    rendered.append(
+        _write(
+            config.site_dir / "index.html",
+            render_index(state_for_render, posture=posture_for_render),
+        )
+    )
     rendered.append(
         _write(
             config.site_dir / "methodology.html",
@@ -351,6 +440,13 @@ def build_site(config: BuildConfig) -> BuildReport:
             render_sources(state_for_render, signals),
         )
     )
+    if posture_for_render is not None:
+        rendered.append(
+            _write(
+                config.site_dir / "posture.html",
+                render_posture(state_for_render, posture_for_render),
+            )
+        )
 
     return BuildReport(
         state=state_for_render,
@@ -359,6 +455,8 @@ def build_site(config: BuildConfig) -> BuildReport:
         history_path=history_path,
         rendered_pages=tuple(rendered),
         used_ephemeral_key=used_ephemeral,
+        posture=posture_for_render,
+        posture_path=posture_path if posture_for_render is not None else None,
     )
 
 
@@ -419,6 +517,12 @@ def _build_parser() -> argparse.ArgumentParser:
         help=f"Path to METHODOLOGY.md (default: {_DEFAULT_METHODOLOGY}).",
     )
     p.add_argument(
+        "--posture-events",
+        type=Path,
+        default=_DEFAULT_POSTURE_EVENTS,
+        help=f"Path to posture events JSON (default: {_DEFAULT_POSTURE_EVENTS}).",
+    )
+    p.add_argument(
         "--signing-key-file",
         type=Path,
         default=None,
@@ -474,6 +578,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     config = BuildConfig(
         site_dir=args.site_dir,
         seed_signals_path=args.seed_signals,
+        posture_events_path=args.posture_events,
         methodology_path=args.methodology,
         signing_key_file=args.signing_key_file,
         signing_key_b64_env=args.signing_key_b64_env,

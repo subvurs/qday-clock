@@ -57,7 +57,13 @@ jobs:
           mkdir -p _site/data
           if [ -f site/data/clock_state.json ]; then
             cp site/data/clock_state.json _site/data/clock_state.json
-            echo "Staged committed clock_state.json:"
+            # v0.3: the posture reading is a second signed artifact. If
+            # it is absent (first deploy after v0.3 lands) the build
+            # computes it as a cold start from data/posture_events.json.
+            if [ -f site/data/posture_state.json ]; then
+              cp site/data/posture_state.json _site/data/posture_state.json
+            fi
+            echo "Staged committed site/data:"
             ls -la _site/data/
           else
             echo "ERROR: site/data/clock_state.json is missing from the tree." >&2
@@ -105,7 +111,7 @@ jobs:
       - name: Verify rendered output
         run: |
           set -e
-          for page in index.html methodology.html about.html dashboard.html sources.html; do
+          for page in index.html methodology.html about.html dashboard.html sources.html posture.html; do
             if [ ! -s "_site/${page}" ]; then
               echo "ERROR: _site/${page} missing or empty after build" >&2
               exit 1
@@ -115,7 +121,11 @@ jobs:
             echo "ERROR: _site/data/clock_state.json missing or empty" >&2
             exit 1
           fi
-          echo "All 5 pages and signed clock_state.json present."
+          if [ ! -s _site/data/posture_state.json ]; then
+            echo "ERROR: _site/data/posture_state.json missing or empty" >&2
+            exit 1
+          fi
+          echo "All 6 pages and both signed state files present."
 
       - name: Upload Pages artifact
         uses: actions/upload-pages-artifact@v3

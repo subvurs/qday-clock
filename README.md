@@ -5,12 +5,22 @@ cryptographically-relevant quantum computers (CRQCs) are to arriving,
 under a public-evidence-only threat model targeting **RSA-2048 (Shor)**
 and **AES-128 weakening (Grover)**.
 
-This project produces a single signed JSON artifact (`clock_state.json`)
-plus a static site that displays:
+This project produces two signed JSON artifacts — `clock_state.json`
+(the capability clock) and, since v0.3, `posture_state.json` (the
+posture reading) — plus a static site that displays:
 
-1. A symbolic 24-hour clock (general-public framing)
+1. A symbolic 24-hour clock (general-public framing) with a toggle to
+   the posture reading
 2. A 5-axis dashboard with per-axis drill-down (rigor framing)
-3. A methodology page explaining every input, weight, and gate
+3. A posture page: costly, dated, public actions by informed actors,
+   scored under a pre-registered rubric (`docs/POSTURE_RUBRIC.md`)
+4. A methodology page explaining every input, weight, and gate
+
+The two readings answer different questions and never feed each other.
+The capability clock reads demonstrated public evidence and is blind
+to findings that are asserted but not shown. The posture reading scores
+what actors who may hold non-public information actually do; the gap
+between the two is a published quantity.
 
 ## What this is
 
@@ -63,7 +73,8 @@ MIT. See [`LICENSE`](LICENSE).
 
 ## Status
 
-**MVP (v0.1.0)** — 1 of 5 axes live (Axis 1: Logical Qubit Progress),
-3 of 8 gates live (`StaticPointGate`, `SingleSourceCapGate`,
-`ThresholdGuard`). See [`CHANGELOG.md`](CHANGELOG.md) for the
-post-MVP roadmap.
+**v0.3.0 (2026-12-06)** — all 5 capability axes live with the full
+gate set; posture reading live (rubric `2026-12-06.2`); daily refresh
+auto-publishes behind a circuit breaker (clock step ≤ 2.0 h, no
+step-change gate on either reading) and falls back to a review PR
+otherwise. See [`CHANGELOG.md`](CHANGELOG.md).

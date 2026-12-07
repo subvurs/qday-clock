@@ -1,8 +1,11 @@
 name: refresh
 
-# Daily clock refresh — recompute `site/data/clock_state.json` from
-# current signals and open a PR for human review. Per plan §F we never
-# auto-publish; the PR is the human-in-the-loop gate.
+# Daily clock refresh — recompute `site/data/clock_state.json` and
+# `site/data/posture_state.json` from current signals and events, then
+# publish directly to `main` when the circuit breaker allows (v0.13), or
+# open a review PR when it does not. Plan §F's "never auto-publish" was
+# retired on 2026-12-06 at Mark's request; see the v0.13 note below for
+# the machine gates that replaced the merge click.
 #
 # Status:
 #   * v0.1.0: workflow_dispatch only — no upstream Curator artifact.
@@ -149,6 +152,11 @@ on:
         required: false
         type: string
         default: ""
+      force_review:
+        description: "Open a review PR instead of auto-publishing, regardless of the breaker."
+        required: false
+        type: boolean
+        default: false
   schedule:
     # daily 08:37 UTC — Curator finishes ~07:30 UTC (well before this),
     # deliberately OFF the top of the hour to avoid GitHub's :00
@@ -159,21 +167,23 @@ permissions:
   contents: write
   pull-requests: write
 
-# Note: no `defaults: run: working-directory:` block. An earlier
-# revision of this workflow set it to `public_interest/qday_clock`
-# back when qday-clock lived as a subdirectory of the subvurs
-# monorepo. In the standalone subvurs/qday-clock repo the `qday_clock`
-# package lives at the repo root, so leaving the old default in place
-# made every step fail with "No such file or directory" the moment
-# workflow_dispatch was first exercised end-to-end (2026-06-27 K11
-# smoke, run 28272363714). Removed rather than corrected to `.`
-# because the default working directory is already the repo root.
+concurrency:
+  group: refresh-main
+  cancel-in-progress: false
+
 jobs:
   refresh:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
+      # The PAT matters: a push to main made with the default
+      # GITHUB_TOKEN does not trigger pages-deploy.yml / ci.yml
+      # (GitHub's anti-recursion rule). DEPLOY_TOKEN is the same PAT the
+      # v0.6 PR path already uses.
       - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.DEPLOY_TOKEN }}
+          fetch-depth: 0
 
       - name: Set up Python
         uses: actions/setup-python@v5
@@ -181,16 +191,13 @@ jobs:
           python-version: "3.11"
           cache: pip
 
-      - name: Install Q-day Clock
+      - name: Install Q-day Clock (+ dev deps for the pre-publish lint)
         run: |
           python -m pip install --upgrade pip
-          pip install -e .
+          pip install -e .[dev]
 
-      # Fetch the Curator manifest. Defaults to the manifest-branch
-      # raw URL on subvurs/quantum-curator when the workflow_dispatch
-      # input is empty (always true under `schedule`). Fail-loud per
-      # CLAUDE.md §8 — if the manifest isn't reachable we want the
-      # workflow to fail, not silently fall back to seeds-only.
+      # Fail-loud per CLAUDE.md §8 — if the manifest isn't reachable we
+      # want the workflow to fail, not silently fall back to seeds-only.
       - name: Fetch Curator manifest
         id: fetch
         env:
@@ -203,119 +210,93 @@ jobs:
             -o _refresh/curator_manifest.json
           ls -la _refresh/
 
-      - name: Recompute clock_state.json
+      - name: Recompute clock_state.json + posture_state.json
         id: compute
         env:
           QDAY_PINNED_PUBKEY_B64: ${{ secrets.QDAY_CURATOR_PUBKEY_B64 }}
           QDAY_SIGNING_KEY_B64: ${{ secrets.QDAY_SIGNING_KEY_B64 }}
-        # v0.12 (2026-12-05): the inline recipe moved into
-        # qday_clock/refresh.py (unit-tested in tests/test_refresh.py).
-        # Behavioural change: `--previous site/data/clock_state.json`
-        # hands the currently PUBLISHED per-axis readings to
-        # compute_clock_state. That is what arms the two step-change
-        # observers (MultiSourceConfirmationGate, AntiStiffnessGate).
-        # Every scheduled refresh from v0.2 to v0.11 ran without a
-        # baseline, so those gates could not fire even as
-        # resource_estimate moved 0.58 -> 0.75 and physical_scaling
-        # 0.03 -> 0.11 between the Jul 23 publish and Dec 5 — while the
-        # PR body asked the reviewer "Did any gate fire?". build.py had
-        # always passed the baseline; the refresh path had not.
-        # The markdown summary (per-axis delta table, gates fired) is
-        # the PR body via `body-path` below. Signing behaviour unchanged:
-        # refuses to write without QDAY_SIGNING_KEY_B64.
         run: |
           python -m qday_clock.refresh \
             --seeds data/seed_signals.json \
             --manifest _refresh/curator_manifest.json \
             --previous site/data/clock_state.json \
             --out site/data/clock_state.json \
+            --posture-events data/posture_events.json \
+            --posture-out site/data/posture_state.json \
             --summary _refresh/summary.md
           echo "----- refresh summary -----"
           cat _refresh/summary.md
 
+      # Machine gates that stand in for the merge click (v0.13). Any
+      # failure here fails the run before anything is published.
+      - name: Verify signed artifacts + forbidden-language lint
+        run: |
+          python -m qday_clock.verify.replay --check site/data/clock_state.json
+          python -m qday_clock.verify.replay --check-posture site/data/posture_state.json
+          python -m pytest tests/test_forbidden_language.py tests/posture -q
+
       - name: Diff vs current site/data
         id: diff
         run: |
-          # Use `git status --porcelain` not `git diff --quiet` — the latter
-          # only sees TRACKED files, so it returned 0 (no diff) even when
-          # site/data/clock_state.json was being created from scratch. That
-          # bug silently blocked every cron from opening a PR between v0.2
-          # (2026-06-26) and this commit. The initial site/data/clock_state.json
-          # is now committed to main (PR landing this fix), so future
-          # refreshes will detect modifications. We still use
-          # `git status --porcelain` defensively in case a future change
-          # adds a sibling file under site/data/ that isn't yet tracked.
           if [ -z "$(git status --porcelain site/data/)" ]; then
             echo "changed=false" >> "$GITHUB_OUTPUT"
-            echo "No change to site/data; nothing to PR."
+            echo "No change to site/data; nothing to publish."
           else
             echo "changed=true" >> "$GITHUB_OUTPUT"
             echo "site/data/ changes detected:"
             git status --porcelain site/data/
-            # `git diff --stat` only shows tracked-file deltas; for new files
-            # that's empty. Print it anyway for the common modification case.
             git --no-pager diff --stat site/data/ || true
           fi
 
-      # PAT (DEPLOY_TOKEN) note (2026-06-28): we pass an explicit `token`
-      # so the PR is opened *as the PAT owner*, not as github-actions[bot].
-      # When peter-evans/create-pull-request uses the default GITHUB_TOKEN,
-      # PR-triggered workflows (ci.yml) do NOT run on the opened PR — this
-      # is GitHub's anti-recursion safeguard, documented in the action's
-      # README ("Events triggered by GITHUB_TOKEN will not create new
-      # workflow runs"). Without CI running, the auto-refresh PR sits
-      # with status `action_required` and no green check, which defeats
-      # the human-in-the-loop review gate. Using the DEPLOY_TOKEN PAT
-      # (already used by the quantum-curator repo for the manifest
-      # force-push) routes around this and CI runs normally.
-      - name: Open refresh PR
+      - name: Decide publish path
+        id: decide
+        env:
+          MODE: ${{ steps.compute.outputs.publish_mode }}
+          FORCE_REVIEW: ${{ inputs.force_review }}
+        run: |
+          if [ "${FORCE_REVIEW}" = "true" ]; then
+            echo "mode=review" >> "$GITHUB_OUTPUT"
+            echo "forced review via workflow_dispatch input"
+          else
+            echo "mode=${MODE}" >> "$GITHUB_OUTPUT"
+            echo "publish mode from refresh: ${MODE}"
+          fi
+
+      - name: Publish to main (auto)
+        id: publish
+        if: steps.diff.outputs.changed == 'true' && steps.decide.outputs.mode == 'auto'
+        run: |
+          git config user.name "Q-day Clock refresh"
+          git config user.email "qday-clock@users.noreply.github.com"
+          git add site/data/clock_state.json site/data/posture_state.json
+          git commit -F - <<EOF
+          refresh: publish clock_state.json + posture_state.json (auto)
+
+          clock_hours=${{ steps.compute.outputs.clock_hours }} posture=${{ steps.compute.outputs.posture_label }}:${{ steps.compute.outputs.posture_reading }}
+          gates_fired=${{ steps.compute.outputs.gates_fired }} flagged_axes=${{ steps.compute.outputs.flagged_axes }}
+          Circuit breaker: within limits (see _refresh/summary.md in the run log).
+          EOF
+          git push origin HEAD:main
+          echo "commit_url=https://github.com/${{ github.repository }}/commit/$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - name: Open review PR (breaker tripped)
         id: cpr
-        if: steps.diff.outputs.changed == 'true'
+        if: steps.diff.outputs.changed == 'true' && steps.decide.outputs.mode == 'review'
         uses: peter-evans/create-pull-request@v6
         with:
           token: ${{ secrets.DEPLOY_TOKEN }}
-          commit-message: "refresh: recompute clock_state.json"
+          commit-message: "refresh: recompute clock_state.json + posture_state.json (held for review)"
           branch: data/auto-refresh
           delete-branch: true
-          title: "refresh: clock_state.json update"
-          # Scope the commit strictly to refresh output. Without this,
-          # peter-evans/create-pull-request stages every modified-or-untracked
-          # file in the runner's working tree — which is how PRs #9 and #10
-          # ended up carrying 24 `qday_clock/**/__pycache__/*.pyc` files,
-          # 7 `qday_clock.egg-info/*` files, and the runtime
-          # `_refresh/curator_manifest.json` scratch from the earlier
-          # `pip install -e .` and `Fetch Curator manifest` steps. With
-          # `.gitignore` now in place (added in the same PR as this filter)
-          # those artifacts are no longer "untracked" anyway, but the
-          # explicit `add-paths` scope is belt-and-suspenders: if any
-          # future workflow step writes a tracked file outside site/data/,
-          # we still refuse to drag it into the auto-refresh PR.
+          title: "refresh: held for review — ${{ steps.compute.outputs.clock_hours }} h"
           add-paths: site/data/
-          # Body is the refresh report (per-axis deltas + gates fired),
-          # written by qday_clock.refresh. Review questions are answered
-          # by the table rather than asked of the reader.
           body-path: _refresh/summary.md
           labels: |
             refresh
             requires-review
-          # NB: we deliberately do NOT request a formal GitHub review here.
-          # `main` is unprotected, the PR is authored by the DEPLOY_TOKEN
-          # owner `subvurs`, and GitHub forbids an account approving its own
-          # PR — so a formal-review gate would force a second identity and a
-          # separate approve-then-merge dance. The human gate for a website
-          # update is simply: read the emailed reading, then click "Merge"
-          # as `subvurs`. The merge click IS the review-and-approve, and it
-          # triggers pages-deploy.yml. One step, one identity.
 
-      # Active-review email (v0.10). Sent only when the diff step found a
-      # change AND the PR step actually opened/updated a PR (so we never
-      # email a "review" with a dead link). Fail-loud per CLAUDE.md §8:
-      # if SMTP_EMAIL / SMTP_APP_PASSWORD are unset the step errors
-      # rather than skipping silently. This email is now the SOLE review
-      # channel — it carries the reading and a direct PR link; the human
-      # gate is the merge click on that PR.
-      - name: Email daily review request
-        if: steps.diff.outputs.changed == 'true' && steps.cpr.outputs.pull-request-number != ''
+      - name: Email daily reading
+        if: steps.diff.outputs.changed == 'true'
         uses: dawidd6/action-send-mail@v3
         with:
           server_address: smtp.gmail.com
@@ -326,29 +307,22 @@ jobs:
           from: Q-day Clock <${{ secrets.SMTP_EMAIL }}>
           to: ${{ vars.REVIEW_NOTIFY_EMAIL || secrets.SMTP_EMAIL }}
           subject: >-
-            [Q-day Clock] review today's update —
-            ${{ steps.compute.outputs.clock_hours }} h to midnight
+            [Q-day Clock] ${{ steps.decide.outputs.mode == 'auto' && 'published' || 'HELD FOR REVIEW' }} —
+            ${{ steps.compute.outputs.clock_hours }} h to midnight, posture ${{ steps.compute.outputs.posture_label }}
           body: |
-            The daily Q-day Clock refresh has opened a PR. Per plan §F
-            nothing publishes until you merge it — the merge is the gate.
+            Today's Q-day Clock refresh.
 
-            Today's recomputed reading:
-              clock_score : ${{ steps.compute.outputs.clock_score }}
-              clock_hours : ${{ steps.compute.outputs.clock_hours }} h to midnight
+              clock_hours : ${{ steps.compute.outputs.clock_hours }} h to midnight (score ${{ steps.compute.outputs.clock_score }})
+              posture     : ${{ steps.compute.outputs.posture_label }} (${{ steps.compute.outputs.posture_reading }})
               gates fired : ${{ steps.compute.outputs.gates_fired }}
               axes moved >= 0.05 vs published : ${{ steps.compute.outputs.flagged_axes }}
-            The PR body has the per-axis delta table and every gate verdict.
 
-            Review, then click "Merge pull request" to publish:
-              ${{ steps.cpr.outputs.pull-request-url }}
+            Publish path : ${{ steps.decide.outputs.mode }}
+            Reasons      : ${{ steps.compute.outputs.publish_reasons }}
 
-            Before merging, glance at:
-              * Did any axis move > 0.05 vs the live state?
-              * Did any gate fire? (see `gates_fired` in the JSON)
-              * Were sources added/removed since the last refresh?
-              * Does CHANGELOG need a `Gate fires` or `Reversals` entry?
+            ${{ steps.decide.outputs.mode == 'auto' && format('Published without a merge. Commit: {0}  Site: https://icqubit.com (pages-deploy runs on this push).', steps.publish.outputs.commit_url) || format('The circuit breaker held this update. Review and merge to publish, or close to discard: {0}', steps.cpr.outputs.pull-request-url) }}
 
-            Merging is the only step: it lands the new state on `main`
-            and pages-deploy.yml then renders it to icqubit.com. If the
-            reading looks wrong, just close the PR instead — tomorrow's
-            run will reopen a fresh one.
+            The run log has the full per-axis delta table and posture
+            events (_refresh/summary.md). Breaker limits: clock step
+            <= 2.0 h/day, no step-change gate on either reading, previous
+            state present. Change them in qday_clock/refresh.py.

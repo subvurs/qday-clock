@@ -1,0 +1,106 @@
+{
+  "version": "0.3.0",
+  "rubric_version": "2026-12-06.2",
+  "generated_at": "2026-12-07T04:32:28.982482Z",
+  "posture_reading": 0.458,
+  "posture_label": "urgent",
+  "label_capped": false,
+  "confidence_band_low": 0.346,
+  "confidence_band_high": 0.698,
+  "window_days": 365,
+  "n_events_in_window": 8,
+  "n_independent_actors": 8,
+  "top_contributions": [
+    {
+      "event_id": "anthropic:own-migration-h1-2027:2026-12-05",
+      "actor": "Anthropic",
+      "actor_class": "frontier_ai_lab_with_cryptanalysis_programme",
+      "action_kind": "breaking_change",
+      "title": "Anthropic brings its own PQC migration forward to the first half of 2027",
+      "url": "https://www.anthropic.com/news/joint-statement-cryptography",
+      "published_at": "2026-12-05T00:00:00Z",
+      "action_score": 0.7,
+      "actor_weight": 0.8,
+      "confidence": 1.0,
+      "decay": 1.0,
+      "contribution": 0.5599999999999999
+    },
+    {
+      "event_id": "openai:own-migration-h1-2027:2026-12-05",
+      "actor": "OpenAI",
+      "actor_class": "frontier_ai_lab_with_cryptanalysis_programme",
+      "action_kind": "breaking_change",
+      "title": "OpenAI brings its own PQC migration forward to the first half of 2027",
+      "url": "https://openai.com/index/joint-statement-recent-advances-cryptography/",
+      "published_at": "2026-12-05T00:00:00Z",
+      "action_score": 0.7,
+      "actor_weight": 0.8,
+      "confidence": 1.0,
+      "decay": 1.0,
+      "contribution": 0.5599999999999999
+    },
+    {
+      "event_id": "chrome-root-program:distrust-ecdsa-p256-ca-keys:2026-12-03",
+      "actor": "Google Chrome Root Program",
+      "actor_class": "browser_root_program_ca_or_cdn_operator",
+      "action_kind": "breaking_change",
+      "title": "Chrome to stop trusting ECDSA P-256 CA keys on 2027-03-15",
+      "url": "https://blog.google/security/keeping-https-connections-safe-in-chrome/",
+      "published_at": "2026-12-03T00:00:00Z",
+      "action_score": 0.7,
+      "actor_weight": 0.7,
+      "confidence": 1.0,
+      "decay": 1.0,
+      "contribution": 0.48999999999999994
+    },
+    {
+      "event_id": "nsa:immediate-pqc-transition-advisory:2026-12-02",
+      "actor": "NSA",
+      "actor_class": "signals_intelligence_or_national_cyber_authority",
+      "action_kind": "acceleration",
+      "title": "NSA advises immediate transition to post-quantum cryptography for National Security Systems",
+      "url": "https://www.nsa.gov/Press-Room/Press-Releases-Statements/post-quantum-cryptography-2026/",
+      "published_at": "2026-12-02T00:00:00Z",
+      "action_score": 0.4,
+      "actor_weight": 1.0,
+      "confidence": 1.0,
+      "decay": 1.0,
+      "contribution": 0.4
+    },
+    {
+      "event_id": "cloudflare:fully-post-quantum-2027:2026-12-03",
+      "actor": "Cloudflare",
+      "actor_class": "browser_root_program_ca_or_cdn_operator",
+      "action_kind": "acceleration",
+      "title": "Project Quantum Leap: Cloudflare moves its fully-post-quantum deadline from 2029 to 2027",
+      "url": "https://blog.cloudflare.com/project-quantum-leap/",
+      "published_at": "2026-12-03T00:00:00Z",
+      "action_score": 0.4,
+      "actor_weight": 0.7,
+      "confidence": 1.0,
+      "decay": 1.0,
+      "contribution": 0.27999999999999997
+    }
+  ],
+  "gates_fired": [
+    {
+      "name": "StatementZeroGate",
+      "target": "anthropic-openai:joint-statement-support:2026-12-05",
+      "fired": true,
+      "multiplier": 0.0,
+      "reason": "statement-class action scores 0.0"
+    },
+    {
+      "name": "StatementZeroGate",
+      "target": "eight-tech-companies:joint-support-statement:2026-12-04",
+      "fired": true,
+      "multiplier": 0.0,
+      "reason": "statement-class action scores 0.0"
+    }
+  ],
+  "capability_clock_hours": 11.713804553038564,
+  "capability_generated_at": "2026-12-07T04:32:28.983884Z",
+  "rubric_url": "https://icqubit.com/posture.html#rubric",
+  "signature": null,
+  "signing_pubkey": null
+}

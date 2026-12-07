@@ -13,6 +13,7 @@ from typing import Any
 import jinja2
 
 from qday_clock.core.schemas import AxisId, ClockState, Signal
+from qday_clock.posture.schemas import PostureState
 from qday_clock.render.svg_clock import render_svg
 
 # Human-readable labels for the 5 axes. Kept here (next to the renderer)
@@ -40,8 +41,15 @@ def _env(template_dir: Path) -> jinja2.Environment:
 def render_index(
     state: ClockState,
     template_dir: Path | None = None,
+    *,
+    posture: PostureState | None = None,
 ) -> str:
-    """Render the symbolic-clock landing page."""
+    """Render the landing page.
+
+    With ``posture`` supplied the page carries a Capability / Posture
+    toggle; without it (pre-v0.3 callers, tests) it renders exactly the
+    single capability reading as before.
+    """
     template_dir = template_dir or _DEFAULT_TEMPLATE_DIR
     env = _env(template_dir)
     tmpl = env.get_template("index.tmpl.html")
@@ -52,7 +60,53 @@ def render_index(
         hours=int(state.clock_hours),
         minutes=int((state.clock_hours - int(state.clock_hours)) * 60),
         verbal_reading=_verbal_reading(state),
+        posture=posture,
+        gap_sentence=gap_sentence(state, posture) if posture is not None else "",
     )
+
+
+def render_posture(
+    state: ClockState,
+    posture: PostureState,
+    template_dir: Path | None = None,
+) -> str:
+    """Render the posture page (events, gates, rubric summary)."""
+    template_dir = template_dir or _DEFAULT_TEMPLATE_DIR
+    env = _env(template_dir)
+    tmpl = env.get_template("posture.tmpl.html")
+    return tmpl.render(
+        state=state,
+        posture=posture,
+        gap_sentence=gap_sentence(state, posture),
+    )
+
+
+def gap_sentence(state: ClockState, posture: PostureState) -> str:
+    """One plain sentence pair relating the two readings.
+
+    Deliberately neutral wording: it describes what each reading shows
+    and whether informed-actor behavior is running ahead of the public
+    evidence. No forecast, no probability (CLAUDE.md §10).
+    """
+    h = state.clock_hours
+    lead = (
+        f"Capability reads {h:.1f} hours to midnight from demonstrated public evidence. "
+        f"Informed-actor posture is {posture.posture_label} "
+        f"({posture.posture_reading:.2f} on [0, 1])."
+    )
+    if posture.posture_label in ("urgent", "emergency"):
+        tail = (
+            " Actors who may hold non-public information are acting with more urgency "
+            "than the public evidence alone shows."
+        )
+    elif posture.posture_label == "elevated":
+        tail = (
+            " Some informed actors are acting with more urgency than the public "
+            "evidence alone shows."
+        )
+    else:
+        tail = " Observed behavior is consistent with the public evidence."
+    return lead + tail
 
 
 def render_methodology(

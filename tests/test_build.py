@@ -47,6 +47,7 @@ _EXPECTED_PAGES = (
     "about.html",
     "dashboard.html",
     "sources.html",
+    "posture.html",  # v0.3 posture reading
 )
 
 
@@ -404,3 +405,33 @@ def test_cli_main_returns_one_on_missing_key(
     assert rc == 1
     captured = capsys.readouterr()
     assert "build.no_signing_key" in captured.err
+
+
+def test_build_emits_signed_posture_state_and_toggle(tmp_path: Path) -> None:
+    """v0.3: the build signs posture_state.json with the same key and the
+    landing page carries the Capability / Posture toggle."""
+    config = _config(tmp_path, now=datetime(2026, 12, 6, tzinfo=UTC))
+    report = build_site(config)
+    assert report.posture is not None and report.posture_path is not None
+    payload = json.loads(report.posture_path.read_text(encoding="utf-8"))
+    sig = payload.pop("signature")
+    pub = payload.pop("signing_pubkey")
+    assert verify_payload(payload, sig, pub) is True
+    clock_payload = json.loads(report.manifest_path.read_text(encoding="utf-8"))
+    assert pub == clock_payload["signing_pubkey"]
+    assert payload["rubric_version"] == report.posture.rubric_version
+    assert payload["capability_clock_hours"] == pytest.approx(report.state.clock_hours)
+    index = (config.site_dir / "index.html").read_text(encoding="utf-8")
+    assert 'id="tab-posture"' in index and "posture.html" in index
+    posture_html = (config.site_dir / "posture.html").read_text(encoding="utf-8")
+    assert report.posture.posture_label in posture_html
+
+
+def test_build_without_posture_events_renders_single_reading(tmp_path: Path) -> None:
+    """A missing events file disables the posture reading cleanly."""
+    config = _config(tmp_path, posture_events_path=tmp_path / "absent.json")
+    report = build_site(config)
+    assert report.posture is None
+    assert not (config.site_dir / "posture.html").exists()
+    index = (config.site_dir / "index.html").read_text(encoding="utf-8")
+    assert 'id="tab-posture"' not in index

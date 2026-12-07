@@ -29,6 +29,7 @@ from pathlib import Path
 from qday_clock.core.canonical import canonicalize
 from qday_clock.core.schemas import ClockState
 from qday_clock.core.signing import verify_payload
+from qday_clock.posture.schemas import PostureState
 
 
 def _err(msg: str) -> None:
@@ -48,9 +49,11 @@ def _load_json(path: Path) -> dict:
         raise SystemExit(f"not valid JSON: {path}: {exc}") from exc
 
 
-def check_signed_manifest(path: Path) -> int:
-    """Validate a signed clock_state.json. Return process exit code."""
+def check_signed_manifest(path: Path, *, posture: bool = False) -> int:
+    """Validate a signed clock_state.json (or posture_state.json when
+    ``posture=True``). Return process exit code."""
     payload = _load_json(path)
+    model = PostureState if posture else ClockState
 
     signature_b64 = payload.get("signature")
     pubkey_b64 = payload.get("signing_pubkey")
@@ -63,7 +66,7 @@ def check_signed_manifest(path: Path) -> int:
     # Schema validation: round-trip through ClockState model
     try:
         # Re-attach so the full payload validates including signature fields.
-        ClockState.model_validate(payload)
+        model.model_validate(payload)
     except Exception as exc:  # noqa: BLE001 — explicit reporting required
         _err(f"{path}: schema validation failed: {exc}")
         return 1
@@ -169,6 +172,12 @@ def main(argv: list[str] | None = None) -> int:
         help="validate a signed clock_state.json artifact",
     )
     group.add_argument(
+        "--check-posture",
+        metavar="POSTURE_STATE_JSON",
+        type=Path,
+        help="validate a signed posture_state.json artifact",
+    )
+    group.add_argument(
         "--replay",
         metavar="FIXTURE_JSON",
         type=Path,
@@ -178,6 +187,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check is not None:
         return check_signed_manifest(args.check)
+    if args.check_posture is not None:
+        return check_signed_manifest(args.check_posture, posture=True)
     return replay_golden(args.replay)
 
 

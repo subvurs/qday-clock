@@ -9,6 +9,68 @@ with project-specific sections for `Gate fires` and `Reversals`.
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-12-06
+
+### Added — Posture reading (second artifact, pre-registered rubric)
+
+A second reading alongside the capability clock, answering a different
+question: *how urgently are actors with privileged information
+behaving?* It scores only costly, dated, publicly verifiable actions
+(`docs/POSTURE_RUBRIC.md`, rubric version `2026-12-06.2`), never
+statements, and never feeds `clock_state.json`. Module
+`qday_clock/posture/` (schemas, frozen constants, loader, scorer),
+signed artifact `site/data/posture_state.json` (same Ed25519 key;
+`verify.replay --check-posture`), page `posture.html`, and a
+Capability / Posture toggle on the landing page with a one-sentence
+statement of the gap between the two readings. Gates: `EventDedupeGate`,
+`StatementZeroGate`, `SingleActorCapGate`, `MultiActorLabelGate`,
+posture `AntiStiffnessGate` (max step 0.3). Aggregation is the mean of
+the five largest contributions over five (one event alone cannot exceed
+0.20), with 180-day flat / 365-day linear decay.
+
+Pre-registration honesty: the rubric was written on 2026-12-06 during
+the week it first scores and is committed before the event file; its
+§0 says so. `.1` → `.2` added the confidence-band definition and the
+sole-actor clarification of `SingleActorCapGate`, both before any
+event was scored.
+
+First reading (events through 2026-12-05, `tests/posture/test_score.py`
+pins it): **urgent 0.458**, band 0.346–0.698, 8 events from 7 actors,
+one gate fire (`StatementZeroGate` ×2 on the two joint statements).
+Top contributions: Anthropic and OpenAI own-system migration to H1 2027
+(0.56 each), Chrome ECDSA P-256 CA distrust effective 2027-03-15 (0.49),
+NSA immediate-transition advisory (0.40), Cloudflare 2029→2027 (0.28).
+The capability clock on the same day read 15.43 h and did not move on
+any of these items (they are policy-class on axis 5), which is the gap
+the toggle exists to show.
+
+### Changed — refresh auto-publishes behind a circuit breaker
+
+At Mark's request the daily refresh no longer waits for a merge. It
+commits `site/data/` to `main` (triggering pages-deploy) when: a
+previous state exists, the clock moved ≤ 2.0 h, no
+`MultiSourceConfirmationGate` / `AntiStiffnessGate` fired on the clock,
+no `AntiStiffnessGate` fired on the posture reading, both signed
+artifacts re-verify, and the forbidden-language lint passes. Otherwise
+it opens the review PR as before. The daily email remains and states
+the path taken and the reasons (`qday_clock/refresh.py`:
+`PUBLISH_MAX_HOURS_STEP`, `RefreshReport.publish_decision`). The
+`workflow_dispatch` input `force_review` forces the PR path.
+
+### Noted — not changed in 0.3.0
+
+- ECC is still outside the threat model (RSA-2048 / AES-128); the
+  Chrome P-256 event is therefore representable only on the posture
+  reading.
+- arXiv 2026-12-03 "Improved quantum algorithm for factoring integers
+  with Jacobi symbol" classifies as a hardware-class `logical_qubits`
+  signal (900 → 0.7, confidence 1.0); the number is a resource
+  estimate from an algorithm paper, not a demonstrated logical-qubit
+  count. Classifier fix pending.
+- Axis 5 still averages bare 0.1 mentions (124 of 164 signals on
+  2026-12-06); see the 2026-12-05 caveat below.
+
+
 ### Fixed — refresh recipe never armed the step-change gates (2026-12-05)
 
 `refresh.yml` called `compute_clock_state(signals)` with no

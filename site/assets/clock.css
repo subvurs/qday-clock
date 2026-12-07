@@ -144,6 +144,90 @@ section.links p {
   margin: 0.35rem 0;
 }
 
+/* ---------- Two readings: tabs + posture panel ---------- */
+
+nav.reading-tabs {
+  display: flex;
+  justify-content: center;
+  gap: 0.5rem;
+  margin: 0 0 1rem;
+}
+
+nav.reading-tabs .tab {
+  font: inherit;
+  font-weight: 600;
+  padding: 0.4rem 1rem;
+  border: 1px solid #e4e4e4;
+  border-radius: 999px;
+  background: #f7f7f7;
+  color: #111111;
+  cursor: pointer;
+}
+
+nav.reading-tabs .tab.is-active {
+  background: #111111;
+  color: #ffffff;
+  border-color: #111111;
+}
+
+nav.reading-tabs .tab:focus-visible {
+  outline: 2px solid #d55e00;
+  outline-offset: 3px;
+}
+
+/* Without JS both panels stack; with JS only the active one shows. */
+body.has-tabs .reading-panel {
+  display: none;
+}
+
+body.has-tabs .reading-panel.is-active {
+  display: block;
+}
+
+.posture-badge {
+  display: inline-block;
+  padding: 0.15rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.85rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #111111;
+  background: #e4e4e4;
+  margin-right: 0.5rem;
+  vertical-align: middle;
+}
+
+.posture-routine   { background: #e4e4e4; }
+.posture-elevated  { background: #f0e442; }  /* Okabe-Ito yellow */
+.posture-urgent    { background: #e69f00; }  /* Okabe-Ito orange */
+.posture-emergency { background: #d55e00; color: #ffffff; }  /* vermillion */
+
+.posture-number {
+  font-size: 1.5rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.posture-band {
+  margin-left: 0.5rem;
+  color: #555555;
+  font-size: 0.9rem;
+  font-weight: 400;
+  vertical-align: middle;
+}
+
+section.posture-panel .posture-caveat {
+  font-size: 0.9rem;
+  color: #555555;
+  margin-top: 0.75rem;
+}
+
+section.posture-summary .posture-headline {
+  font-size: 1.25rem;
+  margin: 0 0 0.75rem;
+}
+
 /* ---------- Methodology page ---------- */
 
 section.methodology .callout {
@@ -262,5 +346,19 @@ section.about pre.pubkey {
   a:hover,
   a:focus {
     color: #f0e442;  /* Okabe-Ito yellow */
+  }
+  nav.reading-tabs .tab {
+    background: #1c1c1c;
+    border-color: #333333;
+    color: #f0f0f0;
+  }
+  nav.reading-tabs .tab.is-active {
+    background: #f0f0f0;
+    color: #111111;
+    border-color: #f0f0f0;
+  }
+  .posture-band,
+  section.posture-panel .posture-caveat {
+    color: #cccccc;
   }
 }

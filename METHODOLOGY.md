@@ -250,3 +250,36 @@ Per CLAUDE.md §10, the site copy never uses:
 - "quantum supremacy" (forbidden — superseded term)
 
 A forbidden-language CI lint enforces this on every PR.
+
+
+## 11. The posture reading (separate artifact, since v0.3)
+
+Everything above describes the **capability clock**. It is blind, by
+design, to findings that are asserted but not shown: an advisory, a
+joint statement, or an undisclosed cryptanalytic result produces at
+most a policy-class signal on axis 5, and axis 5 can only move the
+clock away from midnight.
+
+The **posture reading** (`data/posture_state.json`, `posture.html`)
+answers a different question: how urgently are actors with privileged
+information behaving? It scores only costly, dated, publicly verifiable
+actions — a deadline pulled forward, a browser distrusting a key type
+on a hard date, an authority ordering immediate action on systems it
+controls. Statements score zero. Each event is one actor, one action,
+one URL. The rubric (tiers, actor weights, confidence, decay, top-five
+aggregation, gates, label bands) is pre-registered and frozen in
+[`docs/POSTURE_RUBRIC.md`](docs/POSTURE_RUBRIC.md); changing it
+requires a version bump, a CHANGELOG entry, and a re-score.
+
+Rules that keep the two readings honest:
+
+- The posture reading never feeds the capability clock, and the
+  capability clock never feeds the posture reading. Both are signed
+  with the same key and published side by side; the front page shows
+  the gap in one sentence.
+- Costly action is also driven by regulation, liability, procurement
+  cycles, and marketing. A high posture reading is not evidence that
+  a quantum computer exists or is near, and the page says so wherever
+  the number appears.
+- The forbidden-language lint, signing, gate logging, and change
+  control apply to the posture reading exactly as to the clock.

@@ -15,6 +15,8 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+from pydantic import BaseModel
+
 from qday_clock.core.canonical import canonicalize
 from qday_clock.core.schemas import ClockState
 from qday_clock.core.signing import SigningKey, sign_payload
@@ -39,7 +41,19 @@ def write_signed_manifest(
     """Sign ``state`` with ``signing_key`` and write the canonical JSON
     to ``out_path``. Returns the canonical hash for logging.
     """
-    body = clock_state_to_dict(state)
+    return write_signed_payload(state, out_path, signing_key)
+
+
+def write_signed_payload(
+    model: BaseModel,
+    out_path: Path,
+    signing_key: SigningKey,
+) -> str:
+    """Sign any pydantic artifact that reserves ``signature`` and
+    ``signing_pubkey`` fields (``ClockState``, ``PostureState``) and
+    write its canonical JSON to ``out_path``. Returns the unsigned-body
+    sha256 for logging."""
+    body = model.model_dump(mode="json")
     # Remove signature fields before signing (signing over self would
     # be a circular dependency); then re-attach them after.
     body.pop("signature", None)

@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import argparse
 import base64
+import json
 import os
 import sys
 from dataclasses import dataclass, field
@@ -40,18 +41,31 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from qday_clock.build import _load_previous_axes_readings
+from qday_clock.build import _load_previous_axes_readings, _load_previous_posture_reading
 from qday_clock.core.schemas import AxisId, ClockState, Signal
 from qday_clock.core.signing import SigningKey
 from qday_clock.extract.classifier import classify_manifest
 from qday_clock.ingest.curator_client import fetch_manifest
 from qday_clock.ingest.seed_signals import load_seed_signals
-from qday_clock.render.manifest import write_signed_manifest
+from qday_clock.posture import compute_posture_state, load_posture_events
+from qday_clock.posture.schemas import PostureState
+from qday_clock.render.manifest import write_signed_manifest, write_signed_payload
 from qday_clock.score.clock import compute_clock_state
 
 # Axis moves at or above this size are called out in the summary. Matches
 # the review question in refresh.yml ("Did any axis move > 0.05?").
 AXIS_DELTA_FLAG = 0.05
+
+# Auto-publish circuit breaker (v0.3, 2026-12-06). The daily refresh
+# publishes without a human merge unless the reading moved more than
+# this many hours in one refresh, a step-change gate fired on either
+# reading, or there was no previous state to compare against. In those
+# cases the workflow falls back to the review PR. The value is a
+# deliberately coarse guard: normal daily motion is a few hundredths of
+# an hour; the Dec 5 2026 catch-up after 4.5 months of no publish moved
+# 3.2 h and would have been held.
+PUBLISH_MAX_HOURS_STEP = 2.0
+PUBLISH_HOLD_GATES = frozenset({"AntiStiffnessGate", "MultiSourceConfirmationGate"})
 
 
 @dataclass
@@ -67,8 +81,40 @@ class RefreshReport:
     manifest_curator_commit: str | None
     pinned_pubkey: bool
     signals_by_axis: dict[str, int] = field(default_factory=dict)
+    previous_clock_hours: float | None = None
+    posture: PostureState | None = None
+    previous_posture_reading: float | None = None
 
     # --- derived ---------------------------------------------------------
+
+    def publish_decision(self) -> tuple[str, list[str]]:
+        """``("auto" | "review", reasons)`` per the v0.3 circuit breaker.
+
+        ``auto`` means the workflow commits straight to ``main``;
+        ``review`` means it opens the PR as before. Reasons are always
+        returned (empty for a clean auto) so the email can print them.
+        """
+        reasons: list[str] = []
+        if self.previous_axes is None or self.previous_clock_hours is None:
+            reasons.append("no previous clock_state.json to compare against (cold start)")
+        else:
+            step = self.state.clock_hours - self.previous_clock_hours
+            if abs(step) > PUBLISH_MAX_HOURS_STEP:
+                reasons.append(
+                    f"clock moved {step:+.2f} h in one refresh (limit "
+                    f"{PUBLISH_MAX_HOURS_STEP:.1f} h)"
+                )
+        held = sorted({g.get("name", "") for g in self.gates_fired()} & PUBLISH_HOLD_GATES)
+        if held:
+            reasons.append("step-change gate fired on the clock: " + ", ".join(held))
+        if self.posture is not None:
+            pg = sorted(
+                {g.get("name", "") for g in self.posture.gates_fired if g.get("fired")}
+                & {"AntiStiffnessGate"}
+            )
+            if pg:
+                reasons.append("step-change gate fired on the posture reading")
+        return ("review" if reasons else "auto", reasons)
 
     def axis_deltas(self) -> dict[str, tuple[float | None, float, float | None]]:
         """``{axis: (previous, current, delta)}``; delta is None on cold start."""
@@ -133,6 +179,36 @@ class RefreshReport:
                 "_No previous clock_state.json found: step-change gates "
                 "(MultiSourceConfirmation, AntiStiffness) could not run._",
             ]
+        if self.posture is not None:
+            p = self.posture
+            prev_txt = (
+                "cold start"
+                if self.previous_posture_reading is None
+                else f"{self.previous_posture_reading:.3f}"
+            )
+            lines += [
+                "",
+                "### Posture reading",
+                "",
+                f"* posture: **{p.posture_label}** {p.posture_reading:.3f} "
+                f"(band {p.confidence_band_low:.3f}–{p.confidence_band_high:.3f}; "
+                f"previous {prev_txt}; rubric {p.rubric_version})",
+                f"* events in window: {p.n_events_in_window} from "
+                f"{p.n_independent_actors} actors"
+                + ("; label capped by MultiActorLabelGate" if p.label_capped else ""),
+            ]
+            pfired = [g for g in p.gates_fired if g.get("fired")]
+            lines.append(f"* posture gates fired: {len(pfired)}")
+            for g in pfired:
+                tgt = str(g.get("target", ""))[:40]
+                lines.append(f"  * `{g.get('name')}` on `{tgt}`: {g.get('reason', '')}")
+        mode, reasons = self.publish_decision()
+        lines += ["", f"### Publish: {mode}"]
+        if reasons:
+            for r in reasons:
+                lines.append(f"* {r}")
+        else:
+            lines.append("* within the circuit-breaker limits; published without a merge")
         return "\n".join(lines) + "\n"
 
 
@@ -143,6 +219,8 @@ def run_refresh(
     previous_state_path: Path | None,
     pinned_pubkey_b64: str | None,
     now: datetime | None = None,
+    posture_events_path: Path | None = None,
+    previous_posture_path: Path | None = None,
 ) -> RefreshReport:
     """Compute a fresh ``ClockState`` (unsigned) and its report.
 
@@ -172,6 +250,11 @@ def run_refresh(
         if previous_state_path is not None
         else None
     )
+    previous_hours: float | None = None
+    if previous is not None and previous_state_path is not None:
+        prev_payload = json.loads(previous_state_path.read_text(encoding="utf-8"))
+        ch = prev_payload.get("clock_hours")
+        previous_hours = float(ch) if isinstance(ch, int | float) else None
 
     state = compute_clock_state(
         signals,
@@ -183,6 +266,22 @@ def run_refresh(
     for s in signals:
         by_axis[s.axis.value] = by_axis.get(s.axis.value, 0) + 1
 
+    posture: PostureState | None = None
+    prev_posture: float | None = None
+    if posture_events_path is not None and posture_events_path.exists():
+        prev_posture = (
+            _load_previous_posture_reading(previous_posture_path)
+            if previous_posture_path is not None
+            else None
+        )
+        posture = compute_posture_state(
+            load_posture_events(posture_events_path),
+            now=observed_at,
+            previous_reading=prev_posture,
+            capability_clock_hours=state.clock_hours,
+            capability_generated_at=state.generated_at,
+        )
+
     return RefreshReport(
         state=state,
         previous_axes=previous,
@@ -193,6 +292,9 @@ def run_refresh(
         manifest_curator_commit=commit,
         pinned_pubkey=bool(pinned_pubkey_b64),
         signals_by_axis=by_axis,
+        previous_clock_hours=previous_hours,
+        posture=posture,
+        previous_posture_reading=prev_posture,
     )
 
 
@@ -207,6 +309,18 @@ def _parser() -> argparse.ArgumentParser:
         help="Currently published state (step-change baseline)",
     )
     p.add_argument("--out", type=Path, default=Path("site/data/clock_state.json"))
+    p.add_argument(
+        "--posture-events",
+        type=Path,
+        default=Path("data/posture_events.json"),
+        help="Reviewed costly-action events (v0.3 posture reading)",
+    )
+    p.add_argument(
+        "--posture-out",
+        type=Path,
+        default=Path("site/data/posture_state.json"),
+        help="Where to write the signed posture state; also read as the previous posture",
+    )
     p.add_argument(
         "--summary",
         type=Path,
@@ -228,6 +342,8 @@ def main(argv: list[str] | None = None) -> int:
         manifest_path=args.manifest,
         previous_state_path=args.previous,
         pinned_pubkey_b64=os.environ.get("QDAY_PINNED_PUBKEY_B64") or None,
+        posture_events_path=args.posture_events,
+        previous_posture_path=args.posture_out,
     )
 
     key_b64 = os.environ.get("QDAY_SIGNING_KEY_B64")
@@ -236,10 +352,17 @@ def main(argv: list[str] | None = None) -> int:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         sha = write_signed_manifest(report.state, args.out, signing_key)
         print(f"refresh: wrote {args.out} canonical_sha={sha[:12]}")
+        if report.posture is not None:
+            psha = write_signed_payload(report.posture, args.posture_out, signing_key)
+            print(f"refresh: wrote {args.posture_out} canonical_sha={psha[:12]}")
     elif args.allow_unsigned:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(report.state.model_dump_json(indent=2), encoding="utf-8")
         print(f"refresh: wrote UNSIGNED {args.out} (--allow-unsigned)")
+        if report.posture is not None:
+            args.posture_out.parent.mkdir(parents=True, exist_ok=True)
+            args.posture_out.write_text(report.posture.model_dump_json(indent=2), encoding="utf-8")
+            print(f"refresh: wrote UNSIGNED {args.posture_out} (--allow-unsigned)")
     else:
         raise RuntimeError(
             "QDAY_SIGNING_KEY_B64 is not set; refusing to write an unsigned "
@@ -252,10 +375,17 @@ def main(argv: list[str] | None = None) -> int:
 
     s = report.state
     flagged = ",".join(report.flagged_axes()) or "-"
+    mode, reasons = report.publish_decision()
+    p = report.posture
+    posture_label = p.posture_label if p is not None else "-"
+    posture_reading = f"{p.posture_reading:.3f}" if p is not None else "-"
     print(
         f"refresh: clock_score={s.clock_score:.4f} clock_hours={s.clock_hours:.2f} "
-        f"gates_fired={len(report.gates_fired())} flagged_axes={flagged}"
+        f"gates_fired={len(report.gates_fired())} flagged_axes={flagged} "
+        f"posture={posture_label}:{posture_reading} publish={mode}"
     )
+    for r in reasons:
+        print(f"refresh: hold reason: {r}")
     gh_output = os.environ.get("GITHUB_OUTPUT")
     if gh_output:
         with open(gh_output, "a", encoding="utf-8") as fh:
@@ -263,6 +393,10 @@ def main(argv: list[str] | None = None) -> int:
             fh.write(f"clock_hours={s.clock_hours:.2f}\n")
             fh.write(f"gates_fired={len(report.gates_fired())}\n")
             fh.write(f"flagged_axes={flagged}\n")
+            fh.write(f"posture_label={posture_label}\n")
+            fh.write(f"posture_reading={posture_reading}\n")
+            fh.write(f"publish_mode={mode}\n")
+            fh.write("publish_reasons=" + (" | ".join(reasons) or "-") + "\n")
     return 0
 
 

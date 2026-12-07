@@ -224,3 +224,102 @@ def test_cli_refuses_unsigned_without_flag(tmp_path: Path, monkeypatch: pytest.M
                 str(tmp_path / "o.json"),
             ]
         )
+
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+POSTURE_EVENTS = REPO_ROOT / "data" / "posture_events.json"
+
+
+def test_refresh_computes_posture_and_auto_publishes_when_quiet(tmp_path: Path) -> None:
+    manifest = signed_manifest(tmp_path)
+    base = refresh.run_refresh(
+        seeds_path=SEEDS,
+        manifest_path=manifest,
+        previous_state_path=None,
+        pinned_pubkey_b64=None,
+        now=NOW,
+        posture_events_path=POSTURE_EVENTS,
+        previous_posture_path=None,
+    )
+    assert base.posture is not None and base.posture.rubric_version
+    mode, reasons = base.publish_decision()
+    assert mode == "review" and any("cold start" in r for r in reasons)
+
+    prev = tmp_path / "clock_state.json"
+    prev.write_text(base.state.model_dump_json())
+    prev_posture = tmp_path / "posture_state.json"
+    prev_posture.write_text(base.posture.model_dump_json())
+    again = refresh.run_refresh(
+        seeds_path=SEEDS,
+        manifest_path=manifest,
+        previous_state_path=prev,
+        pinned_pubkey_b64=None,
+        now=NOW,
+        posture_events_path=POSTURE_EVENTS,
+        previous_posture_path=prev_posture,
+    )
+    mode, reasons = again.publish_decision()
+    assert mode == "auto" and reasons == []
+    md = again.to_markdown()
+    assert "### Posture reading" in md and "### Publish: auto" in md
+    assert again.previous_posture_reading == pytest.approx(base.posture.posture_reading)
+
+
+def test_refresh_holds_for_review_on_large_clock_step(tmp_path: Path) -> None:
+    manifest = signed_manifest(tmp_path)
+    base = refresh.run_refresh(
+        seeds_path=SEEDS,
+        manifest_path=manifest,
+        previous_state_path=None,
+        pinned_pubkey_b64=None,
+        now=NOW,
+    )
+    payload = json.loads(base.state.model_dump_json())
+    payload["clock_hours"] = max(0.0, payload["clock_hours"] - 5.0)
+    prev = tmp_path / "clock_state.json"
+    prev.write_text(json.dumps(payload))
+    rep = refresh.run_refresh(
+        seeds_path=SEEDS,
+        manifest_path=manifest,
+        previous_state_path=prev,
+        pinned_pubkey_b64=None,
+        now=NOW,
+    )
+    mode, reasons = rep.publish_decision()
+    assert mode == "review"
+    assert any("limit 2.0 h" in r for r in reasons)
+    assert "### Publish: review" in rep.to_markdown()
+
+
+def test_cli_writes_posture_state_and_outputs(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("QDAY_SIGNING_KEY_B64", raising=False)
+    monkeypatch.delenv("QDAY_PINNED_PUBKEY_B64", raising=False)
+    gh_out = tmp_path / "gh_output.txt"
+    monkeypatch.setenv("GITHUB_OUTPUT", str(gh_out))
+    manifest = signed_manifest(tmp_path)
+    out = tmp_path / "clock_state.json"
+    pout = tmp_path / "posture_state.json"
+    rc = refresh.main(
+        [
+            "--seeds",
+            str(SEEDS),
+            "--manifest",
+            str(manifest),
+            "--previous",
+            str(tmp_path / "missing.json"),
+            "--out",
+            str(out),
+            "--posture-events",
+            str(POSTURE_EVENTS),
+            "--posture-out",
+            str(pout),
+            "--allow-unsigned",
+        ]
+    )
+    assert rc == 0
+    assert pout.exists()
+    text = gh_out.read_text()
+    assert "publish_mode=review" in text  # cold start
+    assert "posture_label=" in text and "posture_reading=" in text

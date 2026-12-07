@@ -49,6 +49,9 @@ jobs:
         run: |
           if [ -f site/data/clock_state.json ]; then
             python -m qday_clock.verify.replay --check site/data/clock_state.json
+            if [ -f site/data/posture_state.json ]; then
+              python -m qday_clock.verify.replay --check-posture site/data/posture_state.json
+            fi
           else
             echo "site/data/clock_state.json not yet generated — skipping check"
           fi

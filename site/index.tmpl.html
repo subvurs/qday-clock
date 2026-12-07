@@ -14,6 +14,14 @@
   </header>
 
   <main>
+    {% if posture is not none %}
+    <nav class="reading-tabs" aria-label="Choose a reading">
+      <button type="button" class="tab is-active" id="tab-capability" aria-controls="panel-capability" aria-selected="true" data-target="panel-capability">Capability</button>
+      <button type="button" class="tab" id="tab-posture" aria-controls="panel-posture" aria-selected="false" data-target="panel-posture">Posture</button>
+    </nav>
+    {% endif %}
+
+    <div id="panel-capability" class="reading-panel is-active">
     <section class="clock">
       {{ clock_svg | safe }}
     </section>
@@ -22,6 +30,21 @@
       <p class="hour">{{ "%02d:%02d"|format(hours, minutes) }} on a 24-hour Q-day face</p>
       <p class="verbal">{{ verbal_reading }}</p>
     </section>
+    </div>
+
+    {% if posture is not none %}
+    <div id="panel-posture" class="reading-panel">
+    <section class="reading posture-panel">
+      <p class="hour">
+        <span class="posture-badge posture-{{ posture.posture_label }}">{{ posture.posture_label }}</span>
+        <span class="posture-number">{{ "%.2f"|format(posture.posture_reading) }}</span>
+        <span class="posture-band">band {{ "%.2f"|format(posture.confidence_band_low) }} &ndash; {{ "%.2f"|format(posture.confidence_band_high) }}</span>
+      </p>
+      <p class="verbal">{{ gap_sentence }}</p>
+      <p class="verbal posture-caveat">Scores only costly, dated, public actions by actors who may hold non-public information. Statements score zero. Costly action is also driven by regulation, liability, and marketing, so this is not evidence about hardware and it never changes the capability clock. <a href="posture.html">Events, gates, and the pre-registered rubric.</a></p>
+    </section>
+    </div>
+    {% endif %}
 
     <section class="meta">
       <ul>
@@ -34,9 +57,34 @@
 
     <section class="links">
       <p><a href="methodology.html">Why this clock?</a> — read the methodology before drawing inferences.</p>
-      <p><a href="about.html">About, contact, signature verification.</a></p>
+      {% if posture is not none %}<p><a href="posture.html">Posture reading</a> — what informed actors are doing, scored under a pre-registered rubric.</p>{% endif %}
+      <p><a href="dashboard.html">Dashboard</a> · <a href="sources.html">Sources</a> · <a href="about.html">About, contact, signature verification.</a></p>
     </section>
   </main>
+  {% if posture is not none %}
+  <script>
+  (function () {
+    var tabs = document.querySelectorAll('.reading-tabs .tab');
+    var panels = document.querySelectorAll('.reading-panel');
+    if (!tabs.length) { return; }
+    document.body.classList.add('has-tabs');
+    function show(id) {
+      panels.forEach(function (p) { p.classList.toggle('is-active', p.id === id); });
+      tabs.forEach(function (t) {
+        var on = t.getAttribute('data-target') === id;
+        t.classList.toggle('is-active', on);
+        t.setAttribute('aria-selected', on ? 'true' : 'false');
+      });
+      try { localStorage.setItem('qday.reading', id); } catch (e) {}
+    }
+    tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.getAttribute('data-target')); }); });
+    var want = null;
+    try { want = localStorage.getItem('qday.reading'); } catch (e) {}
+    if (location.hash === '#posture') { want = 'panel-posture'; }
+    if (want === 'panel-posture') { show(want); }
+  })();
+  </script>
+  {% endif %}
 
   <footer>
     <p>This is a reading of public evidence about quantum-computing progress; it is not a prediction, a probability, or financial / security advice.</p>

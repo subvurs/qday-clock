@@ -1,6 +1,6 @@
 # Posture reading — pre-registered rubric
 
-**Rubric version:** `2026-12-06.1`
+**Rubric version:** `2026-12-06.2`
 **Status:** FROZEN at the commit that adds this file. Any change to a
 tier, weight, window, or label boundary requires a new rubric version,
 a CHANGELOG entry with rationale, and a re-score of the event file under
@@ -102,13 +102,24 @@ action while a single event, however large, cannot exceed 0.2 alone.
 Fewer than five events in the window divide by five regardless
 (fail-conservative).
 
+### 6a. Confidence band
+
+Added in rubric version `2026-12-06.2`, still before any event was
+scored (the `.1` text omitted it). The band brackets two ways the
+reading could be wrong:
+
+- **Low** = the reading with the single largest contribution removed
+  (one misjudged or later-retracted event).
+- **High** = the reading recomputed with every top-five event moved up
+  one action tier (every event under-tiered by one step), capped at 1.0.
+
 ## 7. Gates
 
 | Gate | Fires when | Effect |
 |---|---|---|
 | `EventDedupeGate` | Two events share an `event_id` | Second is dropped; recorded. |
 | `StatementZeroGate` | `action_kind == statement` | Contribution forced to 0.0 regardless of actor; recorded. |
-| `SingleActorCapGate` | One actor supplies more than 0.5 of total contribution | That actor's contributions scaled so its share is 0.5; recorded. |
+| `SingleActorCapGate` | One actor supplies more than 0.5 of total contribution | That actor's contributions scaled so its share is 0.5; recorded. When that actor is the only one in the window no scaling can change its share, so the fire is recorded with multiplier 1.0 and `MultiActorLabelGate` governs (clarified in `.2`, before any scoring). |
 | `MultiActorLabelGate` | Fewer than three distinct actors have contribution ≥ 0.2 | Label capped at `elevated`; reading unchanged; recorded. |
 | `AntiStiffnessGate` (posture) | Reading moves more than 0.3 versus the previously published posture state | Step halved; recorded. Mirrors the capability clock's gate. |
 

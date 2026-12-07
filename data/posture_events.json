@@ -1,0 +1,103 @@
+{
+  "version": "1.0",
+  "rubric_version": "2026-12-06.2",
+  "note": "Reviewed costly-action events for the posture reading. Each record is one actor, one action, one public URL, scored under docs/POSTURE_RUBRIC.md. Statements are kept at tier 0 so the StatementZeroGate fire is visible in the published state. Corrections append a superseding record; nothing is deleted.",
+  "events": [
+    {
+      "event_id": "nsa:immediate-pqc-transition-advisory:2026-12-02",
+      "actor": "NSA",
+      "actor_class": "signals_intelligence_or_national_cyber_authority",
+      "action_kind": "acceleration",
+      "title": "NSA advises immediate transition to post-quantum cryptography for National Security Systems",
+      "summary": "Press release plus technical guide PP-26-4956 telling owners, operators and vendors of National Security Systems to immediately accelerate PQC migration, inventory cryptography across TLS, IPsec, SSH, PKI and code signing, and buy CNSA 2.0-compliant products, citing discoveries disclosed by frontier AI companies.",
+      "justification": "Immediate-action directive from an authority to systems under its remit, with no new hard deadline (existing CNSA 2.0 dates unchanged): acceleration tier, not breaking_change.",
+      "url": "https://www.nsa.gov/Press-Room/Press-Releases-Statements/post-quantum-cryptography-2026/",
+      "published_at": "2026-12-02T00:00:00Z",
+      "source_kind": "primary"
+    },
+    {
+      "event_id": "chrome-root-program:distrust-ecdsa-p256-ca-keys:2026-12-03",
+      "actor": "Google Chrome Root Program",
+      "actor_class": "browser_root_program_ca_or_cdn_operator",
+      "action_kind": "breaking_change",
+      "title": "Chrome to stop trusting ECDSA P-256 CA keys on 2027-03-15",
+      "summary": "Google announced that as of March 15, 2027 Chrome intends to stop trusting Certification Authority keys using ECDSA P-256 (secp256r1) and will show a full-page interstitial for sites whose certificates chain to such a CA. Secondary reporting put the affected share near a quarter of publicly trusted TLS certificates issued in November 2026.",
+      "justification": "Scheduled breaking change effective within 18 months of the announcement: breaking_change tier.",
+      "url": "https://blog.google/security/keeping-https-connections-safe-in-chrome/",
+      "published_at": "2026-12-03T00:00:00Z",
+      "source_kind": "primary"
+    },
+    {
+      "event_id": "cloudflare:fully-post-quantum-2027:2026-12-03",
+      "actor": "Cloudflare",
+      "actor_class": "browser_root_program_ca_or_cdn_operator",
+      "action_kind": "acceleration",
+      "title": "Project Quantum Leap: Cloudflare moves its fully-post-quantum deadline from 2029 to 2027",
+      "summary": "Cloudflare wrote that it moved its deadline to be fully post-quantum from 2029 to 2027, with PQ Merkle Tree Certificates in Q1 2027 and PQ TLS/SSH/JWT across internal and customer-facing interfaces in Q2 2027.",
+      "justification": "Existing dated commitment pulled forward by two years. The 2027 target is not strictly inside 12 months of the announcement, so acceleration rather than breaking_change.",
+      "url": "https://blog.cloudflare.com/project-quantum-leap/",
+      "published_at": "2026-12-03T00:00:00Z",
+      "source_kind": "primary"
+    },
+    {
+      "event_id": "anthropic:own-migration-h1-2027:2026-12-05",
+      "actor": "Anthropic",
+      "actor_class": "frontier_ai_lab_with_cryptanalysis_programme",
+      "action_kind": "breaking_change",
+      "title": "Anthropic brings its own PQC migration forward to the first half of 2027",
+      "summary": "Joint statement: 'Anthropic and OpenAI are aggressively bringing forward the migration of our own systems from several years out to the first half of 2027, with critical systems finishing migration earlier.' The statement says the findings do not affect NIST PQC standards and are not an immediate threat to the public; methods are withheld.",
+      "justification": "Actor commits its own systems to full migration within 12 months (H1 2027 is about seven months out): breaking_change tier. Scored on the action, not on the undisclosed finding.",
+      "url": "https://www.anthropic.com/news/joint-statement-cryptography",
+      "published_at": "2026-12-05T00:00:00Z",
+      "source_kind": "primary"
+    },
+    {
+      "event_id": "openai:own-migration-h1-2027:2026-12-05",
+      "actor": "OpenAI",
+      "actor_class": "frontier_ai_lab_with_cryptanalysis_programme",
+      "action_kind": "breaking_change",
+      "title": "OpenAI brings its own PQC migration forward to the first half of 2027",
+      "summary": "Same joint statement, published on OpenAI's site: migration of OpenAI's own systems brought forward from several years out to the first half of 2027, critical systems earlier.",
+      "justification": "Separate actor bearing its own migration cost; same tier reasoning as the Anthropic record. The two labs share one information basis, which MultiActorLabelGate does not model; noted in the rubric for a future version.",
+      "url": "https://openai.com/index/joint-statement-recent-advances-cryptography/",
+      "published_at": "2026-12-05T00:00:00Z",
+      "source_kind": "primary"
+    },
+    {
+      "event_id": "anthropic-openai:joint-statement-support:2026-12-05",
+      "actor": "Anthropic and OpenAI (joint statement)",
+      "actor_class": "frontier_ai_lab_with_cryptanalysis_programme",
+      "action_kind": "statement",
+      "title": "Joint statement supporting the US government's call to accelerate PQC",
+      "summary": "The joint statement's endorsement language ('strongly support the government's call') is a statement; the dated own-system commitments inside it are scored as separate events.",
+      "justification": "Statement tier: endorsement without a commitment beyond those already scored separately. Kept so the StatementZeroGate fire is visible.",
+      "url": "https://www.anthropic.com/news/joint-statement-cryptography",
+      "published_at": "2026-12-05T00:00:00Z",
+      "source_kind": "primary"
+    },
+    {
+      "event_id": "eight-tech-companies:joint-support-statement:2026-12-04",
+      "actor": "Amazon, Anthropic, Apple, Cloudflare, Google, Microsoft, OpenAI, Oracle (joint)",
+      "actor_class": "browser_root_program_ca_or_cdn_operator",
+      "action_kind": "statement",
+      "title": "Eight companies say they 'strongly support' US guidance to move to post-quantum cryptography",
+      "summary": "Reported joint statement of support for the NSA advisory. Contains no new dated commitment by the group; individual company commitments are scored as their own events where a primary record exists.",
+      "justification": "Statement tier: support without a group commitment. Secondary reporting only.",
+      "url": "https://www.thestreet.com/technology/apple-google-and-microsoft-issue-a-rare-warning-on-encryption",
+      "published_at": "2026-12-04T00:00:00Z",
+      "source_kind": "secondary_multiple"
+    },
+    {
+      "event_id": "ibm:three-wave-pqc-roadmap-2029:2026-12-03",
+      "actor": "IBM",
+      "actor_class": "enterprise_vendor_or_integrator",
+      "action_kind": "commitment",
+      "title": "IBM details a three-wave post-quantum migration roadmap targeting 2029",
+      "summary": "IBM published a three-wave enterprise PQC migration roadmap targeting 2029 resilience and separately voiced support for the NSA call.",
+      "justification": "Dated commitment about three years out from a vendor: commitment tier at enterprise weight. Single secondary report.",
+      "url": "https://quantumcomputingreport.com/ibm-details-three-wave-post-quantum-cryptography-migration-roadmap-targeting-2029-enterprise-resilience/",
+      "published_at": "2026-12-03T00:00:00Z",
+      "source_kind": "secondary_single"
+    }
+  ]
+}

@@ -199,6 +199,8 @@ def test_cli_writes_unsigned_state_and_summary(
             str(tmp_path / "missing.json"),
             "--out",
             str(out),
+            "--posture-out",
+            str(tmp_path / "posture_state.json"),
             "--summary",
             str(summary),
             "--allow-unsigned",
@@ -222,6 +224,8 @@ def test_cli_refuses_unsigned_without_flag(tmp_path: Path, monkeypatch: pytest.M
                 str(tmp_path / "none2.json"),
                 "--out",
                 str(tmp_path / "o.json"),
+                "--posture-out",
+                str(tmp_path / "p.json"),
             ]
         )
 
@@ -311,6 +315,8 @@ def test_cli_writes_posture_state_and_outputs(
             str(tmp_path / "missing.json"),
             "--out",
             str(out),
+            "--posture-out",
+            str(tmp_path / "posture_state.json"),
             "--posture-events",
             str(POSTURE_EVENTS),
             "--posture-out",

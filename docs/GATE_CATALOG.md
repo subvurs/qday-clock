@@ -55,6 +55,33 @@ scheduled for v0.2.
 
 ---
 
+## v0.3.3 — shipped 2026-12-07
+
+### DemonstrationGate
+- **Attack**: A decoder, compiler or simulation preprint reports
+  "20 logical qubits" from a numerical study; tagged `hardware` by the
+  Curator's thematic topic model and phrased "we demonstrate", it counts
+  on axis 1 exactly like a measured device result. On the 2026-12-06
+  manifest such papers supplied a third of axis-1 signals at readings
+  up to 0.7.
+- **Fires**: Any signal on a demonstration axis (1 logical qubits, 2
+  physical scaling, 4 error rate) whose evidence class is neither
+  `HARDWARE` nor `ROADMAP`. Multiplier 0.25, applied symmetrically in
+  `aggregate_axis`, so theory keeps a quarter of a measured signal's
+  *weight* (weak evidence, not zero). Axes 3 and 5 are not gated.
+- **Companion rule** (`classifier._classify_evidence`): an arXiv
+  preprint is `HARDWARE` only when its text names an experiment, a
+  processor or vendor machine in an "on a … processor/device/chip"
+  phrase, or a measurement (`keywords.DEMONSTRATION_PHRASES`,
+  `_DEVICE_CONTEXT_RE`). Generic "we demonstrate" / "we report" no
+  longer qualify. Known limit: "experiments on" and "measured" also
+  appear in numerical papers, so some simulation preprints still carry
+  the label.
+- **Measured** (2026-12-06 manifest): 57 fires; per-axis class split
+  after the rule: axis 1 13 hardware / 21 theory, axis 2 29 / 5, axis 4
+  17 / 24. Clock 14.99 → 14.55 h — down-weighting theory moved weight
+  to measured results, which read slightly higher on axes 2 and 4.
+
 ## v0.2 — scheduled (not yet shipped)
 
 ### MultiSourceConfirmationGate

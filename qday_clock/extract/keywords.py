@@ -258,39 +258,51 @@ RESOURCE_ESTIMATE_CONTEXT_PHRASES: tuple[str, ...] = (
 
 #: Phrases that mark a text as reporting something *done on a device*.
 #: Their presence overrides the resource-estimate guard above and is what
-#: keeps a preprint in the ``hardware`` evidence class (see
-#: ``classifier._classify_evidence``).
+#: lets a preprint keep the ``hardware`` evidence class (see
+#: ``classifier._classify_evidence``). Tightened 2026-12-07 (0.3.3): the
+#: generic "we demonstrate" / "demonstrated" / "we report" / "we observe"
+#: were removed because decoder, compiler and simulation preprints use
+#: them for numerical results. What remains names an experiment, a
+#: processor, a vendor machine, or a measurement.
 DEMONSTRATION_PHRASES: tuple[str, ...] = (
-    "we demonstrate",
-    "demonstrates",
-    "demonstrated",
-    "demonstration of",
     "experimentally",
     "experimental demonstration",
     "experimental realization",
-    "we report",
-    "we observe",
-    "we measure",
-    "measured",
-    "realized on",
-    "realised on",
-    "implemented on",
-    "executed on",
-    "running on",
-    "on our processor",
-    "on the processor",
-    "on a superconducting processor",
+    "experimental realisation",
+    "experiment on",
+    "experiments on",
+    "in experiment",
+    "hardware demonstration",
+    "hardware experiment",
+    "hardware experiments",
+    "on hardware",
+    "on real hardware",
+    "on quantum hardware",
+    "on a superconducting",
     "on a trapped-ion",
+    "on a trapped ion",
     "on a neutral-atom",
+    "on a neutral atom",
+    "on a photonic",
     "on ibm",
     "on google",
     "on quantinuum",
     "on ionq",
     "on quera",
     "on pasqal",
+    "on rigetti",
+    "on iqm",
     "on the device",
     "on a device",
     "on-device",
+    "we measure",
+    "measured",
+    "fabricated",
+    "realized on",
+    "realised on",
+    "implemented on",
+    "executed on",
+    "running on",
     "commissioned",
     "unveils",
     "launches",
@@ -303,6 +315,18 @@ def is_resource_estimate_context(text: str) -> bool:
     return keyword_hit(text.lower(), RESOURCE_ESTIMATE_CONTEXT_PHRASES)
 
 
+#: "on a 256-qubit processor", "on our device", "on the Willow chip",
+#: "on an IBM machine". The bare word "processor" was tried first and kept
+#: architecture and compiler papers in the hardware class; a device noun
+#: has to sit inside an "on <article> ... <noun>" phrase to count.
+_DEVICE_CONTEXT_RE = re.compile(
+    r"\bon (?:a|an|the|our|its|their) [\w\-]*(?:[\w\- ]{0,40}?)?"
+    r"(?:processor|device|chip|machine|computer|qpu|testbed)s?\b",
+    re.IGNORECASE,
+)
+
+
 def has_demonstration_language(text: str) -> bool:
     """True when ``text`` reports a result obtained on a device."""
-    return keyword_hit(text.lower(), DEMONSTRATION_PHRASES)
+    lower = text.lower()
+    return keyword_hit(lower, DEMONSTRATION_PHRASES) or bool(_DEVICE_CONTEXT_RE.search(lower))

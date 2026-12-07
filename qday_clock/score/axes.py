@@ -22,6 +22,7 @@ from datetime import datetime
 from qday_clock.core.schemas import AxisId, AxisReading, Signal
 from qday_clock.score.gates import (
     ContrastSaturationGate,
+    DemonstrationGate,
     GateVerdict,
     RoadmapWeightCapGate,
     SingleSourceCapGate,
@@ -37,6 +38,7 @@ def aggregate_axis(
     stale_gate: StaleSignalGate | None = None,
     roadmap_cap_gate: RoadmapWeightCapGate | None = None,
     contrast_saturation_gate: ContrastSaturationGate | None = None,
+    demonstration_gate: DemonstrationGate | None = None,
     now: datetime | None = None,
 ) -> tuple[AxisReading, list[GateVerdict]]:
     """Compute :class:`AxisReading` from the signals for one axis.
@@ -49,7 +51,7 @@ def aggregate_axis(
     invariant — multiplier=1.0 is a true no-op):
 
       1. Per-signal pre-multipliers
-         (``stale_gate`` × ``roadmap_cap_gate``). ``stale_gate`` only
+         (``stale_gate`` × ``roadmap_cap_gate`` × ``demonstration_gate``). ``stale_gate`` only
          runs when ``now`` is supplied; without ``now`` it is skipped
          entirely (forever-deterministic for the golden replay).
       2. Per-source share is computed using the pre-multipliers, then
@@ -86,6 +88,11 @@ def aggregate_axis(
             m *= v.multiplier
         if roadmap_cap_gate is not None:
             v = roadmap_cap_gate.check(s)
+            if v.fired:
+                verdicts.append(v)
+            m *= v.multiplier
+        if demonstration_gate is not None:
+            v = demonstration_gate.check(s)
             if v.fired:
                 verdicts.append(v)
             m *= v.multiplier

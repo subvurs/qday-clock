@@ -15,6 +15,8 @@ v0.2 adds:
   unless ≥2 independent sources have spoken within a 30-day window
 - :class:`RoadmapWeightCapGate` — caps vendor-roadmap signals so press
   releases cannot dominate hardware/peer-reviewed evidence
+- :class:`DemonstrationGate` — down-weights non-demonstrated (theory /
+  simulation) signals on the capability axes 1, 2 and 4
 - :class:`StaleSignalGate` — linearly decays signals older than 18
   months to zero contribution at 36 months
 - :class:`AntiStiffnessGate` — blunts brittle axis swings that exceed
@@ -35,7 +37,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from qday_clock.core.errors import ThresholdDriftError
-from qday_clock.core.schemas import EvidenceClass, Signal
+from qday_clock.core.schemas import AxisId, EvidenceClass, Signal
 
 # ---------------------------------------------------------------------------
 # Verdict
@@ -252,6 +254,77 @@ class MultiSourceConfirmationGate:
                 f"{len(recent_sources)} independent source(s) "
                 f"in {self.window_days}d window "
                 f"(need ≥{self.min_sources})"
+            ),
+        )
+
+
+# ---------------------------------------------------------------------------
+# DemonstrationGate — down-weights non-demonstrated evidence on capability axes
+# ---------------------------------------------------------------------------
+
+
+#: Axes that read *demonstrated* capability. Axis 3 (resource estimates)
+#: is theory by nature and axis 5 (PQC migration) is policy, so neither
+#: is gated here.
+DEMONSTRATION_AXES: frozenset[AxisId] = frozenset(
+    {AxisId.LOGICAL_QUBITS, AxisId.PHYSICAL_SCALING, AxisId.ERROR_RATE}
+)
+
+
+@dataclass
+class DemonstrationGate:
+    """Down-weight signals on the capability axes that do not report a
+    result obtained on a device (added 2026-12-07, CHANGELOG 0.3.3).
+
+    Axes 1, 2 and 4 are meant to read *demonstrated* logical-qubit
+    progress, physical scaling and error-rate floors. Before this gate
+    a decoder, compiler or simulation preprint that said "we demonstrate
+    20 logical qubits" (numerically) counted exactly like a hardware
+    result, and on the 2026-12-06 manifest such papers supplied a third
+    of axis-1 signals at readings up to 0.7.
+
+    The gate fires on every signal whose ``axis`` is in
+    :data:`DEMONSTRATION_AXES` and whose ``evidence_class`` is neither
+    ``HARDWARE`` nor ``ROADMAP`` (roadmaps have their own cap). The
+    returned ``multiplier`` (default 0.25) is applied symmetrically in
+    :func:`qday_clock.score.axes.aggregate_axis`, so a theory signal
+    keeps a quarter of the *weight* of a measured one rather than being
+    dropped: a simulation of a 20-logical-qubit memory is weak evidence
+    about capability, not zero evidence.
+
+    Rationale (CLAUDE.md §3): never let a simulator result read as a
+    hardware result.
+    """
+
+    name: str = "DemonstrationGate"
+    target: str = "signal"
+    theory_weight: float = 0.25
+
+    def check(self, signal: Signal) -> GateVerdict:
+        if signal.axis not in DEMONSTRATION_AXES:
+            return GateVerdict(
+                name=self.name,
+                target=signal.signal_id,
+                fired=False,
+                multiplier=1.0,
+                reason=f"axis {signal.axis.value} is not a demonstration axis — no weighting",
+            )
+        if signal.evidence_class in (EvidenceClass.HARDWARE, EvidenceClass.ROADMAP):
+            return GateVerdict(
+                name=self.name,
+                target=signal.signal_id,
+                fired=False,
+                multiplier=1.0,
+                reason=f"evidence_class={signal.evidence_class.value} — no weighting",
+            )
+        return GateVerdict(
+            name=self.name,
+            target=signal.signal_id,
+            fired=True,
+            multiplier=self.theory_weight,
+            reason=(
+                f"evidence_class={signal.evidence_class.value} on demonstration axis "
+                f"{signal.axis.value}; weight ×{self.theory_weight}"
             ),
         )
 
@@ -678,6 +751,7 @@ class GateBundle:
     single_source: SingleSourceCapGate = field(default_factory=SingleSourceCapGate)
     multi_source: MultiSourceConfirmationGate = field(default_factory=MultiSourceConfirmationGate)
     roadmap_cap: RoadmapWeightCapGate = field(default_factory=RoadmapWeightCapGate)
+    demonstration: DemonstrationGate = field(default_factory=DemonstrationGate)
     stale_signal: StaleSignalGate = field(default_factory=StaleSignalGate)
     anti_stiffness: AntiStiffnessGate = field(default_factory=AntiStiffnessGate)
     contrast_saturation: ContrastSaturationGate = field(default_factory=ContrastSaturationGate)
@@ -701,6 +775,7 @@ class GateBundle:
             history = signal_history.get(signal.signal_id, [])
             verdicts.append(self.static_point.check(signal.signal_id, history))
             verdicts.append(self.roadmap_cap.check(signal))
+            verdicts.append(self.demonstration.check(signal))
             if now is not None:
                 verdicts.append(self.stale_signal.check(signal, now=check_now))
             if per_signal_share is not None and signal.signal_id in per_signal_share:

@@ -119,3 +119,26 @@ def test_axis5_tiered_phrase_still_signals_but_mention_does_not() -> None:
     )
     assert classify_article_axis5(tiered, observed_at=OBS) is not None
     assert classify_article_axis5(bare, observed_at=OBS) is None
+
+
+def test_numerical_we_demonstrate_preprint_is_theory() -> None:
+    """0.3.3: generic 'we demonstrate' no longer makes a preprint HARDWARE."""
+    art = _art(
+        "Real-time decoder for a MegaQuOp quantum computer",
+        "We demonstrate numerically that our decoder sustains 20 logical qubits "
+        "below threshold in simulation.",
+        source="arXiv Quantum Physics",
+        topics=["hardware", "error_correction"],
+    )
+    assert _classify_evidence(art) is EvidenceClass.THEORY
+
+
+def test_named_processor_preprint_stays_hardware() -> None:
+    art = _art(
+        "Entangled logical qubits on a superconducting quantum processor",
+        "We encode and entangle logical qubits on a 72-qubit superconducting processor "
+        "and measure the logical error rate.",
+        source="arXiv Quantum Physics",
+        topics=["hardware", "error_correction"],
+    )
+    assert _classify_evidence(art) is EvidenceClass.HARDWARE

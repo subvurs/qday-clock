@@ -29,6 +29,7 @@ from qday_clock.score.axes import aggregate_axis
 from qday_clock.score.gates import (
     AntiStiffnessGate,
     ContrastSaturationGate,
+    DemonstrationGate,
     GateVerdict,
     MultiSourceConfirmationGate,
     RoadmapWeightCapGate,
@@ -94,6 +95,7 @@ def compute_clock_state(
     source_cap = SingleSourceCapGate() if apply_gates else None
     stale_gate = StaleSignalGate() if apply_gates else None
     roadmap_cap = RoadmapWeightCapGate() if apply_gates else None
+    demonstration_gate = DemonstrationGate() if apply_gates else None
     contrast_gate = ContrastSaturationGate() if apply_gates else None
     multi_source = MultiSourceConfirmationGate() if apply_gates else None
     anti_stiffness = AntiStiffnessGate() if apply_gates else None
@@ -110,6 +112,7 @@ def compute_clock_state(
             stale_gate=stale_gate,
             roadmap_cap_gate=roadmap_cap,
             contrast_saturation_gate=contrast_gate,
+            demonstration_gate=demonstration_gate,
             now=now,
         )
         if not reading.contributing_signal_ids:

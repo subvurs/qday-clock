@@ -60,7 +60,10 @@ produces no axis-1 or axis-2 signal unless the text also reports a
 result obtained on a device. Resource estimates are axis 3's job. An
 arXiv preprint tagged `hardware` by the Curator is `hardware`-class
 evidence only when it reports a device result; otherwise it is
-`theory` (or `simulation`).
+`theory` (or `simulation`). Since v0.3.3 the `DemonstrationGate`
+(§5) then weights theory and simulation signals on axes 1, 2 and 4 at
+a quarter of a measured signal, so a numerical decoder study cannot
+read as logical-qubit progress.
 
 ### Axis 2 — Physical qubit scaling (weight 0.15)
 
@@ -207,6 +210,7 @@ detail in `docs/GATE_CATALOG.md`.
 | **SingleSourceCapGate** (new) | Per-axis | One source contributes > 0.6 of an axis | Caps that source's contribution to 0.6 |
 | **MultiSourceConfirmationGate** (new, v0.2) | Per-axis | Step-change > 0.15 in any axis | Requires ≥ 2 independent sources within 30 days; otherwise blunt |
 | **RoadmapWeightCapGate** (new, v0.2) | Per-signal | Signal tagged `roadmap` | Caps roadmap signals at 0.3 axis contribution |
+| **DemonstrationGate** (new, v0.3.3) | Per-signal | Non-`hardware`, non-`roadmap` signal on axes 1, 2, 4 | Weight ×0.25 (theory/simulation is weak evidence of demonstrated capability, not none) |
 | **StaleSignalGate** (new, v0.2) | Per-signal | Signal older than 18 months | Linear decay to 0 contribution at 36 months |
 | **AntiStiffnessGate** (imported, v0.2) | Per-axis | Day-over-day swing > 0.4 | Halves the swing magnitude |
 | **ContrastSaturationGate** (imported, v0.2) | Per-signal | Any single observation dominates an axis | Caps individual contribution |

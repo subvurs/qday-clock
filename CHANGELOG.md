@@ -9,6 +9,55 @@ with project-specific sections for `Gate fires` and `Reversals`.
 
 ## [Unreleased]
 
+## [0.3.3] — 2026-12-07
+
+### Added — DemonstrationGate (axes 1, 2, 4)
+
+Mark approved the gate flagged under 0.3.1 "Noted". New per-signal
+gate `DemonstrationGate` (`score/gates.py`, wired in `aggregate_axis`
+and `compute_clock_state`, present in `GateBundle`): on the
+demonstration axes — logical qubits, physical scaling, error rate — a
+signal whose evidence class is neither `HARDWARE` nor `ROADMAP` carries
+0.25 of a measured signal's weight. Symmetric multiplier, so an axis
+with only theory signals still reads their mean rather than zero.
+Axes 3 (resource estimates, theory by nature) and 5 (policy) are not
+gated. Every fire is recorded in `gates_fired`.
+
+### Changed — what makes a preprint `hardware` evidence
+
+`keywords.DEMONSTRATION_PHRASES` drops the generic "we demonstrate",
+"demonstrates", "demonstrated", "demonstration of", "we report", "we
+observe": decoder, compiler and simulation preprints use them for
+numerical results. What remains names an experiment ("experimentally",
+"hardware experiment", "experiments on"), a vendor machine ("on ibm",
+"on quantinuum", …), a measurement ("measured", "we measure",
+"fabricated"), or a device in an "on a/the/our … processor | device |
+chip | machine | computer | qpu" phrase (`_DEVICE_CONTEXT_RE`). The
+bare word "processor" was tried and rejected: it kept "A modular
+quantum computer based on Cornucopia codes" (0.7) and a homomorphic-
+encryption paper (error rate 0.46) in the hardware class. Known limit:
+"experiments on" and "measured" still admit some numerical papers
+("Stitching Quantum Codes into Quilts", axis 1 at 0.6).
+
+### Measured effect (2026-12-06 manifest, vs the 0.3.2 reading published 2026-12-07)
+
+| axis | before | after | hardware / theory after |
+|---|---|---|---|
+| logical_qubits | 0.539 | 0.538 | 13 / 21 |
+| physical_scaling | 0.065 | 0.085 | 29 / 5 |
+| resource_estimate | 0.748 | 0.748 | (not gated) |
+| error_rate | 0.228 | 0.278 | 17 / 24 |
+| pqc_migration | 0.410 | 0.410 | (not gated) |
+
+Clock **14.99 → 14.55 h**. 57 `DemonstrationGate` fires. The direction
+is worth stating plainly: down-weighting theory moved weight onto
+measured results, which on axes 2 and 4 read *higher* than the
+simulations they had been averaged with, so the gate moved the clock
+slightly toward midnight. Golden fixtures carry no theory signals on
+the gated axes; both locked hashes are unchanged. Tests:
+`tests/adversarial/test_demonstration_gate.py` (5) and two classifier
+regressions. 309 pass.
+
 ## [0.3.2] — 2026-12-07
 
 ### Changed — axis-5 subtraction coefficient 0.5 → 0.15 (code aligned to METHODOLOGY)

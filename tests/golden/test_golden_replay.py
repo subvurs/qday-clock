@@ -56,7 +56,11 @@ FIXTURE_PATH = Path(__file__).resolve().parent / "manifest_2026_q1.json"
 # fixture leaves axis 5 cold-start, so its reading drops 0.58 -> 0.0,
 # removing the 0.29 subtraction and moving the fixture clock
 # 17.94h -> 10.98h. Documented in CHANGELOG.
-EXPECTED_CANONICAL_HASH = "7b22b0a2d51e4fc9937b95da9634f9dc9c4c8cc2cd70f3b3ac64660081428493"
+# Re-locked 2026-12-07 (CHANGELOG 0.3.2): pqc_subtraction 0.5 -> 0.15. This
+# fixture has no axis-5 signals, so its clock_hours (10.98) is unchanged;
+# only the serialized `weights` field moved. Previous hash:
+# 7b22b0a2d51e4fc9937b95da9634f9dc9c4c8cc2cd70f3b3ac64660081428493
+EXPECTED_CANONICAL_HASH = "75630f0501dafacaae4ea71bd90562fb6cbeb9d69d75d68a6b791562d61e747a"
 
 
 def _parse_dt(raw: str) -> datetime:

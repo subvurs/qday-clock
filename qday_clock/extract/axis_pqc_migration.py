@@ -5,7 +5,7 @@ means MORE post-quantum cryptography (PQC) has been deployed in the
 wild, which in turn moves the clock hand AWAY from Q-day. The clock
 combination layer subtracts ``axis_5`` per plan §C:
 
-    clock_score = sum_{i in 1..4} w_i · a_i  −  0.5 · a_5
+    clock_score = sum_{i in 1..4} w_i · a_i  −  0.15 · a_5
 
 So the extractor still returns a value in ``[0, 1]`` where ``0`` means
 no PQC adoption signal and ``1`` means a mandatory-deployment-met

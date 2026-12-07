@@ -141,13 +141,11 @@ subtracted. A mention is information for the sources page; it is not
 deployment. An axis with only mentions reads 0.0, the same
 threat-conservative value as the cold start.
 
-**Known inconsistency (flagged 2026-12-07, not changed).** This table
-and §4 say axis 5 subtracts with weight 0.15. The code
-(`RubricWeights.default().pqc_subtraction`) subtracts with 0.5, the
-dashboard displays 0.50, and `axis_pqc_migration.py` documents 0.5. The
-two have disagreed since v0.1. Which value is intended is Mark's call;
-until it is made, axis 5 is the single most heavily weighted axis on the
-clock.
+**Weight history.** From v0.1 to v0.3.1 the code subtracted axis 5
+with coefficient 0.5 while this document said 0.15; the dashboard
+showed 0.50. Aligned to the documented 0.15 on 2026-12-07 (CHANGELOG
+0.3.2), so the historical readings before that date carry a heavier
+axis-5 subtraction than the methodology describes.
 
 Mosca's-inequality role: Axis 5 feeds the `x + z` side of Mosca's
 inequality (migration time + secrecy lifetime). Axes 1–4 feed `y`

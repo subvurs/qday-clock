@@ -28,7 +28,7 @@ def test_rubric_weights_must_sum_to_one() -> None:
             physical_scaling=0.15,
             resource_estimate=0.30,
             error_rate=0.15,  # totals 0.85
-            pqc_subtraction=0.5,
+            pqc_subtraction=0.15,
         )
 
 

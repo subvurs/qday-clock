@@ -9,6 +9,25 @@ with project-specific sections for `Gate fires` and `Reversals`.
 
 ## [Unreleased]
 
+## [0.3.2] — 2026-12-07
+
+### Changed — axis-5 subtraction coefficient 0.5 → 0.15 (code aligned to METHODOLOGY)
+
+`RubricWeights.default().pqc_subtraction` had been 0.5 since v0.1 while
+METHODOLOGY §3/§4 documented 0.15 and the dashboard displayed 0.50.
+Mark chose the documented value on 2026-12-07 after the 0.3.1 measurement
+showed that the axis-5 mention fix moved the clock +3.0 h at 0.5 but
+−0.4 h at 0.15. Axis 5 is no longer the most heavily weighted axis.
+
+Effect on the 2026-12-06 manifest with the 0.3.1 extractors: clock
+**18.43 → 14.99 h** (published state before either change: 15.43 h).
+Golden fixtures re-locked in the same commit, as the test docstrings
+require: `manifest_2026_q1.json` reading unchanged at 10.98 h (no
+axis-5 signals; only the serialized weights moved), `manifest_2026_v02.json`
+20.70 → 16.50 h. Gate-fire assertions unchanged. Historical readings
+before this date carry the heavier subtraction; METHODOLOGY §3 records
+the history.
+
 ## [0.3.1] — 2026-12-07
 
 ### Fixed — resource estimates no longer read as demonstrated qubit counts

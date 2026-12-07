@@ -143,20 +143,23 @@ class RubricWeights(BaseModel):
 
     @classmethod
     def default(cls) -> RubricWeights:
-        """The MVP default weights documented in METHODOLOGY.md §4.
+        """The default weights documented in METHODOLOGY.md §4.
 
         Note: METHODOLOGY.md §4 documents weights 0.25 / 0.15 / 0.30 / 0.15
         (summing to 0.85). For sum-to-1.0 invariant compliance, the
         remaining 0.15 is reallocated to ``error_rate`` until v0.2 weight
         re-tuning. This reallocation is itself a CHANGELOG entry (see
         CHANGELOG "Deferred to v0.2" — weight re-tuning).
+
+        ``pqc_subtraction`` was 0.5 from v0.1 to v0.3.1 while METHODOLOGY
+        documented 0.15; aligned to 0.15 on 2026-12-07 (CHANGELOG 0.3.2).
         """
         return cls(
             logical_qubits=0.25,
             physical_scaling=0.15,
             resource_estimate=0.30,
             error_rate=0.30,
-            pqc_subtraction=0.5,
+            pqc_subtraction=0.15,
         )
 
 

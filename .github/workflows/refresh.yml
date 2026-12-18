@@ -326,7 +326,7 @@ jobs:
             Reasons      : ${{ steps.compute.outputs.publish_reasons }}
             Curator manifest age : ${{ steps.compute.outputs.manifest_age_hours }} h${{ steps.compute.outputs.curator_stale == 'true' && '  <-- STALE: the Curator on K11 is not pushing to GitHub (check its deploy token)' || '' }}
 
-            ${{ steps.decide.outputs.mode == 'auto' && format('Published without a merge. Commit: {0}  Site: https://icqubit.com (pages-deploy runs on this push).', steps.publish.outputs.commit_url) || format('The circuit breaker held this update. Review and merge to publish, or close to discard: {0}', steps.cpr.outputs.pull-request-url) }}
+            ${{ steps.decide.outputs.mode == 'auto' && format('Published without a merge. Commit: {0}  Site: https://icqubit.com (pages-deploy was dispatched by this run).', steps.publish.outputs.commit_url) || format('The circuit breaker held this update. Review and merge to publish, or close to discard: {0}', steps.cpr.outputs.pull-request-url) }}
 
             The run log has the full per-axis delta table and posture
             events (_refresh/summary.md). Breaker limits: clock step

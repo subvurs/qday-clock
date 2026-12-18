@@ -166,6 +166,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  actions: write
 
 concurrency:
   group: refresh-main
@@ -176,13 +177,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      # The PAT matters: a push to main made with the default
-      # GITHUB_TOKEN does not trigger pages-deploy.yml / ci.yml
-      # (GitHub's anti-recursion rule). DEPLOY_TOKEN is the same PAT the
-      # v0.6 PR path already uses.
+      # v0.14: default GITHUB_TOKEN. A push made with it does not fire
+      # `on: push` workflows, so the auto path dispatches pages-deploy
+      # explicitly below instead of relying on a PAT that can expire.
       - uses: actions/checkout@v4
         with:
-          token: ${{ secrets.DEPLOY_TOKEN }}
           fetch-depth: 0
 
       - name: Set up Python
@@ -279,12 +278,18 @@ jobs:
           git push origin HEAD:main
           echo "commit_url=https://github.com/${{ github.repository }}/commit/$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      # GITHUB_TOKEN pushes do not trigger pages-deploy.yml; dispatch it.
+      - name: Deploy the published state to Pages
+        if: steps.publish.outcome == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run pages-deploy.yml --ref main -R "${{ github.repository }}"
+
       - name: Open review PR (breaker tripped)
         id: cpr
         if: steps.diff.outputs.changed == 'true' && steps.decide.outputs.mode == 'review'
         uses: peter-evans/create-pull-request@v6
         with:
-          token: ${{ secrets.DEPLOY_TOKEN }}
           commit-message: "refresh: recompute clock_state.json + posture_state.json (held for review)"
           branch: data/auto-refresh
           delete-branch: true

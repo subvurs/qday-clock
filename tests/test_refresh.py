@@ -11,7 +11,7 @@ start rather than an error.
 from __future__ import annotations
 
 import json
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
@@ -329,3 +329,25 @@ def test_cli_writes_posture_state_and_outputs(
     text = gh_out.read_text()
     assert "publish_mode=review" in text  # cold start
     assert "posture_label=" in text and "posture_reading=" in text
+
+
+def test_manifest_staleness_canary(tmp_path: Path) -> None:
+    manifest = signed_manifest(tmp_path)
+    rep = refresh.run_refresh(
+        seeds_path=SEEDS,
+        manifest_path=manifest,
+        previous_state_path=None,
+        pinned_pubkey_b64=None,
+        now=NOW,
+    )
+    assert rep.manifest_age_hours() is not None
+    fresh = rep.manifest_stale()
+    # Age the manifest artificially past the limit and the canary trips.
+    old = rep.manifest_generated_at
+    rep.manifest_generated_at = (
+        datetime.fromisoformat(old) - timedelta(hours=refresh.MANIFEST_STALE_HOURS + 1)
+    ).isoformat()
+    assert rep.manifest_stale() is True
+    assert "CURATOR STALE" in rep.to_markdown()
+    rep.manifest_generated_at = old
+    assert rep.manifest_stale() is fresh

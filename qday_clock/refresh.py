@@ -67,6 +67,13 @@ AXIS_DELTA_FLAG = 0.05
 PUBLISH_MAX_HOURS_STEP = 2.0
 PUBLISH_HOLD_GATES = frozenset({"AntiStiffnessGate", "MultiSourceConfirmationGate"})
 
+# Curator-health canary (2026-12-18). The Curator pushes a fresh manifest
+# every morning; when the one we fetch is older than this the Curator's
+# GitHub pushes are failing (as they did Dec 17-18 2026 when the subvurs
+# PAT expired) and the reading is being computed on stale input. The
+# refresh still publishes, but the summary and the email say so.
+MANIFEST_STALE_HOURS = 36.0
+
 
 @dataclass
 class RefreshReport:
@@ -129,6 +136,19 @@ class RefreshReport:
     def gates_fired(self) -> list[dict[str, Any]]:
         return [g for g in self.state.gates_fired if isinstance(g, dict) and g.get("fired")]
 
+    def manifest_age_hours(self) -> float | None:
+        """Age of the Curator manifest at refresh time, or None without one."""
+        if self.manifest_generated_at is None:
+            return None
+        gen = datetime.fromisoformat(self.manifest_generated_at)
+        if gen.tzinfo is None:
+            gen = gen.replace(tzinfo=UTC)
+        return (self.state.generated_at - gen).total_seconds() / 3600.0
+
+    def manifest_stale(self) -> bool:
+        age = self.manifest_age_hours()
+        return age is not None and age > MANIFEST_STALE_HOURS
+
     def flagged_axes(self) -> list[str]:
         return [
             k
@@ -154,6 +174,15 @@ class RefreshReport:
             ),
             "* manifest key: "
             + ("pinned" if self.pinned_pubkey else "NOT pinned — trusted the manifest’s own key"),
+            *(
+                [
+                    f"* **CURATOR STALE**: manifest is {self.manifest_age_hours():.0f} h old "
+                    f"(limit {MANIFEST_STALE_HOURS:.0f} h) — the Curator's GitHub pushes are "
+                    "probably failing; this reading used old input"
+                ]
+                if self.manifest_stale()
+                else []
+            ),
             "",
             "| axis | previous | now | delta | signals |",
             "|---|---|---|---|---|",
@@ -397,6 +426,9 @@ def main(argv: list[str] | None = None) -> int:
             fh.write(f"posture_reading={posture_reading}\n")
             fh.write(f"publish_mode={mode}\n")
             fh.write("publish_reasons=" + (" | ".join(reasons) or "-") + "\n")
+            age = report.manifest_age_hours()
+            fh.write(f"manifest_age_hours={'-' if age is None else f'{age:.0f}'}\n")
+            fh.write(f"curator_stale={'true' if report.manifest_stale() else 'false'}\n")
     return 0
 
 

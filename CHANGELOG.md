@@ -9,6 +9,45 @@ with project-specific sections for `Gate fires` and `Reversals`.
 
 ## [Unreleased]
 
+### Fixed — a CPU model number was read as a time to factor RSA-2048
+
+The 2026-12-21 refresh moved the clock 15.10 h → 16.16 h (+1.06 h, under
+the 2.0 h breaker, so it auto-published). The whole step came from axis 3
+(`resource_estimate`, 0.684 → 0.537) admitting IACR ePrint 2026/3384,
+"Measuring the Cost of Quantum-Resistant Key Establishment: ML-KEM-512
+Compared with RSA-2048 and X25519" — a classical ML-KEM benchmark that
+names RSA-2048 and Shor in its framing. It carries no quantum resource
+estimate; `_HOURS_PATTERN` matched "10300H" inside "Intel Core i5-10300H"
+as 10,300 hours (618,000 min → 0.0 on the time anchors) and the signal
+entered at confidence 1.0 into an axis with four other signals. Same bug
+class as the 0.3.1 count-regex fix ("1900" read as "900").
+
+The three time patterns (`_HOURS_PATTERN`, `_MINUTES_PATTERN`,
+`_DAYS_PATTERN`) now require that the number is not glued to a preceding
+word character, hyphen or dot, and the bare "h" abbreviation is accepted
+in lowercase only ("8h"; upper-case "H" is an Intel laptop-CPU suffix).
+Known cost: in the range "2-3 hours" only the first number is considered
+and it has no unit, so the range yields no time.
+
+Replayed against the live 2026-12-22 manifest (3,391 articles): exactly
+one extraction changes — ePrint 2026/3384 now yields no signal. Expected
+effect on the next refresh: axis 3 returns to 0.684 on the same five
+articles minus this one, roughly −1.0 h on the clock. Tests 310 → 323
+(`tests/extract/test_axis_resource_estimate.py`: the article itself,
+four glued/upper-case-H rejections, eight genuine time formats).
+
+### Noted
+
+- The 2026-12-14 axis-3 entry, IACR ePrint 2026/3287 "Olive: A Hash-Based
+  Successor Chain for Bitcoin Holders", cites "fewer than half a million
+  physical qubits"; the count regex reads "a million" → 1,000,000 → 0.5
+  where the cited figure implies ~0.65. A paper citing estimates, not
+  making them; conservative direction; not changed here.
+- Axis 3 holds five signals, so any one admission moves the clock by about
+  an hour. The thinness, not the regex, is the structural exposure.
+- `qday_clock/__init__.py` still says `__version__ = "0.2.5"` against
+  `pyproject.toml` 0.3.3.
+
 ## [0.3.3] — 2026-12-07
 
 ### Added — DemonstrationGate (axes 1, 2, 4)

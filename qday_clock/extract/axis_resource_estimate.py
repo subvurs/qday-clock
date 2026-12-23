@@ -81,18 +81,34 @@ _QUBITS_TO_FACTOR_PATTERN = re.compile(
     re.IGNORECASE,
 )
 
+# Time-to-factor patterns.
+#
+# The number must not be glued to a preceding word character, hyphen or
+# dot: on 2026-12-21 the hours pattern read the CPU model "Intel Core
+# i5-10300H" (IACR ePrint 2026/3384, a classical ML-KEM benchmark that
+# mentions RSA-2048 and Shor in passing) as 10,300 hours, which anchored
+# to 0.0 and moved the clock by +1.06 h. The lookbehind rejects
+# "i5-10300H", "v2.5h" and similar; "~8 hours", "(8 hours)" and "8 hours"
+# still match. Known cost: in the range "2-3 hours" only the first
+# number is now considered, and it fails because no unit follows it.
+#
+# The bare "h" abbreviation is accepted in lowercase only ("8h"); the
+# upper-case "H" is a laptop-CPU suffix (Intel H-series) far more often
+# than an hour mark, so it is matched by nothing. "hours"/"hrs" stay
+# case-insensitive.
+_TIME_NUMBER = r"(?<![\w.\-])(\d+(?:\.\d+)?)"
+
 _HOURS_PATTERN = re.compile(
-    r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b",
-    re.IGNORECASE,
+    _TIME_NUMBER + r"\s*(?:[Hh](?:ours?|rs?)\b|h\b)",
 )
 
 _MINUTES_PATTERN = re.compile(
-    r"(\d+(?:\.\d+)?)\s*(?:minutes?|mins?)\b",
+    _TIME_NUMBER + r"\s*(?:minutes?|mins?)\b",
     re.IGNORECASE,
 )
 
 _DAYS_PATTERN = re.compile(
-    r"(\d+(?:\.\d+)?)\s*days?\b",
+    _TIME_NUMBER + r"\s*days?\b",
     re.IGNORECASE,
 )
 

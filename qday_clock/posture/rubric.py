@@ -13,7 +13,7 @@ from qday_clock.posture.schemas import ActionKind, ActorClass, SourceKind
 
 #: Bumped only with a CHANGELOG entry and a re-score (rubric §10).
 RUBRIC_VERSION: Final[str] = "2026-12-06.2"
-RUBRIC_URL: Final[str] = "https://icqubit.com/posture.html#rubric"
+RUBRIC_URL: Final[str] = "https://qwashed.com/posture.html#rubric"
 
 #: Rubric §3.
 ACTION_SCORES: Final[dict[ActionKind, float]] = {

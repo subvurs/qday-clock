@@ -44,7 +44,7 @@ from qday_clock.score.gri_baseline import (
     latest as latest_gri,
 )
 
-METHODOLOGY_URL = "https://icqubit.com/methodology.html"
+METHODOLOGY_URL = "https://qwashed.com/methodology.html"
 
 
 def compute_clock_state(

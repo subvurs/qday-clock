@@ -9,6 +9,29 @@ with project-specific sections for `Gate fires` and `Reversals`.
 
 ## [Unreleased]
 
+### Changed — the clock moves from icqubit.com to qwashed.com (2026-12-22)
+
+icqubit.com now serves the ICQubit platform (Subvurs' quantum keepsake
+certificates); the Q-day Clock's home becomes **https://qwashed.com**,
+beside the Qwashed post-quantum hygiene toolkit it already shares a
+name with. Nothing about the reading changes. What changes:
+
+- `site/CNAME` → `qwashed.com` (GitHub Pages custom domain).
+- `METHODOLOGY_URL` (`score/clock.py`) and `RUBRIC_URL`
+  (`posture/rubric.py`) → the qwashed.com paths. Both are fields of the
+  signed state, so the canonical hash of every artifact changes.
+- **Golden replay hashes re-locked** for that reason and that reason
+  only — `test_golden_replay.py`
+  75630f05… → 536889642…, `test_golden_replay_v02.py`
+  e9ab6d4e… → 0e244f2e…. The replayed numbers (clock hours, bands,
+  gates) are byte-identical; only `methodology_url` differs. Verified by
+  diffing the two canonical bodies before re-locking.
+- The refresh notification names the new site.
+
+Old links to icqubit.com land on the ICQubit platform, which redirects
+`/clock` here. The Quantum Curator's fetch URLs and Bluesky link move in
+the same release (quantum-curator PR "clock moves to qwashed").
+
 ## [0.3.3] — 2026-12-07
 
 ### Added — DemonstrationGate (axes 1, 2, 4)

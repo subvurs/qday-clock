@@ -50,12 +50,12 @@ FIXTURE_PATH = Path(__file__).resolve().parent / "manifest_2026_v02.json"
 # To re-lock (only when CHANGELOG documents the change), set this to
 # ``None`` and run pytest with -s; the test will print the actual hash.
 # re-locked in v0.2.4 after methodology_url rename to
-# https://icqubit.com/methodology.html
+# https://qwashed.com/methodology.html
 # Re-locked 2026-12-07 (CHANGELOG 0.3.2): pqc_subtraction 0.5 -> 0.15 moves
 # this fixture's clock_hours 20.70 -> 16.50 (it carries axis-5 signals).
 # Gate-fire assertions below are unchanged. Previous hash:
 # 96eb797b8a006bf93eae7026b4d49837867c329cd0d767f30e058f6a01ce14b1
-EXPECTED_CANONICAL_HASH = "e9ab6d4e235bb5eb120b4e4763cf53b425b67972e8e08aa05b98d57d8eaef82a"
+EXPECTED_CANONICAL_HASH = "0e244f2ec7d009abf11d65e62c9105cafe64d4ae099cc9e37253ec7a6e8b6387"
 
 # Locked set of gate names that MUST fire on this fixture. Per
 # CLAUDE.md §9 this is the Goodhart contract: a silent disconnection of

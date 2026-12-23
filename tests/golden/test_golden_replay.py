@@ -51,7 +51,7 @@ FIXTURE_PATH = Path(__file__).resolve().parent / "manifest_2026_q1.json"
 # To re-lock (only when CHANGELOG documents the change), set this to
 # ``None`` and run pytest with -s; the test will print the actual hash.
 # re-locked in v0.2.4 after methodology_url rename to
-# https://icqubit.com/methodology.html
+# https://qwashed.com/methodology.html
 # re-locked after axis-5 inverse cold-start fix (0.58 -> 0.0): the q1
 # fixture leaves axis 5 cold-start, so its reading drops 0.58 -> 0.0,
 # removing the 0.29 subtraction and moving the fixture clock
@@ -60,7 +60,7 @@ FIXTURE_PATH = Path(__file__).resolve().parent / "manifest_2026_q1.json"
 # fixture has no axis-5 signals, so its clock_hours (10.98) is unchanged;
 # only the serialized `weights` field moved. Previous hash:
 # 7b22b0a2d51e4fc9937b95da9634f9dc9c4c8cc2cd70f3b3ac64660081428493
-EXPECTED_CANONICAL_HASH = "75630f0501dafacaae4ea71bd90562fb6cbeb9d69d75d68a6b791562d61e747a"
+EXPECTED_CANONICAL_HASH = "536889642604ef29b2fc6e2d74219daf6d41cf48e9f50f2de1e7640dd3e293f4"
 
 
 def _parse_dt(raw: str) -> datetime:

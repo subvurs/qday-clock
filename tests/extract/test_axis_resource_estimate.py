@@ -260,3 +260,69 @@ def test_rsa_and_ecc_both_named_labels_as_rsa() -> None:
     assert res is not None
     assert res.channel == "shor_rsa"
     assert res.qubits_to_factor == 800_000
+
+
+# ---------------------------------------------------------------------------
+# Regression — CPU model numbers are not factoring times (2026-12-21)
+# ---------------------------------------------------------------------------
+
+# IACR ePrint 2026/3384 title + the summary sentence that carried the
+# false match. A classical ML-KEM benchmark that names RSA-2048 and Shor
+# in its framing; it contains no quantum resource estimate at all.
+_EPRINT_2026_3384_TITLE = (
+    "Measuring the Cost of Quantum-Resistant Key Establishment: "
+    "ML-KEM-512 Compared with RSA-2048 and X25519"
+)
+_EPRINT_2026_3384_SUMMARY = (
+    "Standardized as FIPS 203, ML-KEM is NIST's replacement for RSA and "
+    "elliptic-curve key establishment, which a large quantum computer "
+    "running Shor's algorithm would break. We benchmark ML-KEM-512 against "
+    "RSA-2048 with OAEP and X25519. On an Intel Core i5-10300H under WSL2, "
+    "ML-KEM-512 key generation takes 11.9 microseconds, against 53.4 "
+    "milliseconds for RSA-2048."
+)
+
+
+def test_eprint_2026_3384_cpu_model_is_not_a_factoring_time() -> None:
+    """The 2026-12-21 clock move: "i5-10300H" was read as 10,300 hours.
+
+    The keyword gate still fires (shor, rsa-2048), but with no qubit
+    count and no genuine time the extractor must return no signal —
+    fail-conservative per CLAUDE.md §10. Before the fix this returned
+    ``time_to_factor_minutes=618000.0`` and ``normalized_value=0.0`` at
+    confidence 1.0, moving the clock +1.06 h.
+    """
+    assert matches(_EPRINT_2026_3384_TITLE, _EPRINT_2026_3384_SUMMARY)
+    assert extract(_EPRINT_2026_3384_TITLE, _EPRINT_2026_3384_SUMMARY) is None
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "Factor RSA-2048 on an Intel Core i5-10300H",  # hyphen-glued model
+        "Factor RSA-2048 on a Core i7 10750H laptop",  # space-separated, upper-case H
+        "Factor RSA-2048 with firmware v2.5h",  # dot-glued
+        "Factor RSA-2048 on a 13900HX part",  # H followed by a letter
+    ],
+)
+def test_glued_or_uppercase_h_is_not_hours(text: str) -> None:
+    assert extract(text, "") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "minutes"),
+    [
+        ("Factor RSA-2048 in 8 hours", 480.0),
+        ("Factor RSA-2048 in 8 Hours", 480.0),
+        ("Factor RSA-2048 in 8 hrs", 480.0),
+        ("Factor RSA-2048 in 8h", 480.0),  # lower-case bare h still accepted
+        ("Factor RSA-2048 in ~8 hours", 480.0),
+        ("Factor RSA-2048 (8 hours)", 480.0),
+        ("Factor RSA-2048 in 30 minutes", 30.0),
+        ("Factor RSA-2048 in 0.98 days", 0.98 * 1440.0),
+    ],
+)
+def test_genuine_times_still_extract(text: str, minutes: float) -> None:
+    res = extract(text, "")
+    assert res is not None
+    assert res.time_to_factor_minutes == pytest.approx(minutes)

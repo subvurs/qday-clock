@@ -139,6 +139,17 @@ name: refresh
 #     heals on the next successful cron (the clock is a slow-moving
 #     reading), and a manual `gh workflow run refresh.yml` recovers it
 #     immediately. No behaviour change to the compute/sign/PR path.
+#   * v0.12 (2026-12-28): move the daily cron 08:37 -> 11:37 UTC so it
+#     runs AFTER the Curator's manifest, by design. The "Curator finishes
+#     ~07:30 UTC" premise of v0.11 was stale: the K11 timer fires at 04:00
+#     America/Chicago (10:00 UTC in winter, 09:00 in summer) and the
+#     manifest landed at 10:17 UTC on 2026-12-28. An on-time 08:37 run
+#     would read the previous day's manifest every day. It never did only
+#     because GitHub ran the schedule 7-11 h late all of Dec 21-28 (first
+#     starts 15:10-19:22 UTC) — the ordering was luck, not design. 11:37
+#     clears the winter-time manifest by ~80 min and stays off the :00
+#     slot. The Curator-staleness canary remains the backstop if the
+#     Curator run is late or fails.
 
 on:
   workflow_dispatch:
@@ -158,10 +169,12 @@ on:
         type: boolean
         default: false
   schedule:
-    # daily 08:37 UTC — Curator finishes ~07:30 UTC (well before this),
-    # deliberately OFF the top of the hour to avoid GitHub's :00
-    # scheduling-contention slot. See the v0.11 note above.
-    - cron: "37 8 * * *"
+    # daily 11:37 UTC — after the Curator's manifest (K11 timer 04:00
+    # America/Chicago = 10:00 UTC winter / 09:00 summer; manifest push
+    # ~10:17 UTC observed 2026-12-28), and deliberately OFF the top of
+    # the hour to avoid GitHub's :00 scheduling-contention slot. See the
+    # v0.11 and v0.12 notes above.
+    - cron: "37 11 * * *"
 
 permissions:
   contents: write

@@ -9,6 +9,22 @@ with project-specific sections for `Gate fires` and `Reversals`.
 
 ## [Unreleased]
 
+### Changed — daily refresh cron 08:37 → 11:37 UTC, after the Curator by design
+
+The v0.11 schedule note assumed the Curator manifest lands ~07:30 UTC.
+It does not: the K11 timer fires at 04:00 America/Chicago (10:00 UTC in
+winter, 09:00 in summer) and the 2026-12-28 manifest was pushed at
+10:17 UTC. An on-time 08:37 refresh would have consumed the previous
+day's manifest every day. It never did only because GitHub ran the
+`schedule` event 7–11 h late on every day from Dec 21 to Dec 28 (first
+starts 15:10–19:22 UTC) — the correct ordering was an accident of
+scheduler delay. `schedule.cron` moves to `37 11 * * *`: ~80 min after
+the winter-time manifest, still off the `:00` slot. No change to the
+compute / sign / publish path. The Curator-staleness canary stays as the
+backstop for a late or failed Curator run. Subvurs `CLAUDE.md` updated
+to match.
+
+
 ### Fixed — StaleSignalGate had never fired on a live reading
 
 `StaleSignalGate` aged a signal by `now - observed_at`. The refresh stamps

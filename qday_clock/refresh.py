@@ -47,7 +47,7 @@ from qday_clock.core.signing import SigningKey
 from qday_clock.extract.classifier import classify_manifest
 from qday_clock.ingest.curator_client import fetch_manifest
 from qday_clock.ingest.seed_signals import load_seed_signals
-from qday_clock.posture import compute_posture_state, load_posture_events
+from qday_clock.posture import compute_posture_state, load_posture_events_file
 from qday_clock.posture.schemas import PostureState
 from qday_clock.render.manifest import write_signed_manifest, write_signed_payload
 from qday_clock.score.clock import compute_clock_state
@@ -225,6 +225,7 @@ class RefreshReport:
                 f"* events in window: {p.n_events_in_window} from "
                 f"{p.n_independent_actors} actors"
                 + ("; label capped by MultiActorLabelGate" if p.label_capped else ""),
+                "* events last reviewed: " + _reviewed_text(p),
             ]
             pfired = [g for g in p.gates_fired if g.get("fired")]
             lines.append(f"* posture gates fired: {len(pfired)}")
@@ -303,12 +304,14 @@ def run_refresh(
             if previous_posture_path is not None
             else None
         )
+        events_file = load_posture_events_file(posture_events_path)
         posture = compute_posture_state(
-            load_posture_events(posture_events_path),
+            events_file.events,
             now=observed_at,
             previous_reading=prev_posture,
             capability_clock_hours=state.clock_hours,
             capability_generated_at=state.generated_at,
+            events_reviewed_at=events_file.events_reviewed_at,
         )
 
     return RefreshReport(
@@ -325,6 +328,19 @@ def run_refresh(
         posture=posture,
         previous_posture_reading=prev_posture,
     )
+
+
+def _reviewed_text(p: PostureState) -> str:
+    """``YYYY-MM-DD (N d before this reading)`` or an explicit "not recorded".
+
+    The events file is hand-reviewed and the refresh never adds to it,
+    so this line, not the generated-at stamp, says how current the
+    posture inputs are.
+    """
+    if p.events_reviewed_at is None:
+        return "not recorded (events file predates the review-date field)"
+    age = (p.generated_at - p.events_reviewed_at).days
+    return f"{p.events_reviewed_at:%Y-%m-%d} ({age} d before this reading)"
 
 
 def _parser() -> argparse.ArgumentParser:

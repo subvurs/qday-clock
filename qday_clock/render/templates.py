@@ -62,6 +62,7 @@ def render_index(
         verbal_reading=_verbal_reading(state),
         posture=posture,
         gap_sentence=gap_sentence(state, posture) if posture is not None else "",
+        events_reviewed_age_days=reviewed_age_days(posture) if posture is not None else None,
     )
 
 
@@ -78,7 +79,16 @@ def render_posture(
         state=state,
         posture=posture,
         gap_sentence=gap_sentence(state, posture),
+        events_reviewed_age_days=reviewed_age_days(posture),
     )
+
+
+def reviewed_age_days(posture: PostureState) -> int | None:
+    """Whole days between the events file's human-review date and the
+    reading; ``None`` when the file carries no review date."""
+    if posture.events_reviewed_at is None:
+        return None
+    return (posture.generated_at - posture.events_reviewed_at).days
 
 
 def gap_sentence(state: ClockState, posture: PostureState) -> str:

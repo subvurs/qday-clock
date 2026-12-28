@@ -1,7 +1,8 @@
 {
   "version": "1.0",
   "rubric_version": "2026-12-06.2",
-  "note": "Reviewed costly-action events for the posture reading. Each record is one actor, one action, one public URL, scored under docs/POSTURE_RUBRIC.md. Statements are kept at tier 0 so the StatementZeroGate fire is visible in the published state. Corrections append a superseding record; nothing is deleted.",
+  "events_reviewed_at": "2026-12-23",
+  "note": "Reviewed costly-action events for the posture reading. Each record is one actor, one action, one public URL, scored under docs/POSTURE_RUBRIC.md. Statements are kept at tier 0 so the StatementZeroGate fire is visible in the published state. Corrections append a superseding record; nothing is deleted. events_reviewed_at is the date a human last reviewed the Curator intake for candidate events; the daily refresh re-scores this file but never adds to it.",
   "events": [
     {
       "event_id": "nsa:immediate-pqc-transition-advisory:2026-12-02",
@@ -98,6 +99,18 @@
       "url": "https://quantumcomputingreport.com/ibm-details-three-wave-post-quantum-cryptography-migration-roadmap-targeting-2029-enterprise-resilience/",
       "published_at": "2026-12-03T00:00:00Z",
       "source_kind": "secondary_single"
+    },
+    {
+      "event_id": "microsoft:hybrid-pqc-critical-products-end-2027:2026-12-18",
+      "actor": "Microsoft",
+      "actor_class": "browser_root_program_ca_or_cdn_operator",
+      "action_kind": "acceleration",
+      "title": "Microsoft moves its hybrid post-quantum target for critical products and services from 2029 to the end of 2027",
+      "summary": "Microsoft wrote that it is moving its target for transitioning critical products and services to hybrid cryptography (classical plus PQC) from 2029 to the end of 2027, citing frontier-AI-lab findings on AI-assisted cryptanalysis in addition to the quantum threat, with a detailed roadmap to follow in late January 2027.",
+      "justification": "Existing dated commitment pulled forward by two years. End of 2027 is not inside 12 months of the 2026-12-18 announcement, so acceleration rather than breaking_change (same reasoning as the Cloudflare record). Judged on the event date; if the January 2027 roadmap schedules breaking changes, that is its own record.",
+      "url": "https://www.microsoft.com/en-us/security/blog/2026/12/18/accelerating-the-transition-to-stronger-cryptography/",
+      "published_at": "2026-12-18T00:00:00Z",
+      "source_kind": "primary"
     }
   ]
 }

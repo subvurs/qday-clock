@@ -9,6 +9,43 @@ with project-specific sections for `Gate fires` and `Reversals`.
 
 ## [Unreleased]
 
+### Added — posture event: Microsoft acceleration (2026-12-18)
+
+`microsoft:hybrid-pqc-critical-products-end-2027:2026-12-18`, from
+Microsoft's own post "Accelerating the transition to stronger
+cryptography": the target for moving critical products and services to
+hybrid cryptography moves from 2029 to the end of 2027. Tier
+`acceleration` (0.4) — pulled forward two years, but end of 2027 is not
+inside 12 months of the announcement, the same reasoning as the
+Cloudflare record. Actor class browser/root-program/CDN (0.7), primary
+source (1.0). Contribution 0.28 ties Cloudflare's and loses the
+`event_id` tiebreak, so it ranks sixth: **reading 0.458, label urgent,
+band 0.346–0.698 and the top five are unchanged**; events in window 8 → 9,
+actors 8 → 9. The pinned shipped-file test moves its reading date to
+2026-12-23 (after the new record; decay is flat for all nine) and now
+pins 9 events. Found 2026-12-23 by a keyword pass over the Curator
+manifest since Dec 6 — the only costly dated action by a rubric-listed
+actor class that the file had missed; the file had not been touched
+since Dec 6.
+
+### Added — posture events carry a human-review date
+
+The posture reading does not consume the Curator manifest; it scores a
+hand-reviewed file that the daily refresh re-scores but never adds to.
+Between reviews the number can change only through decay, so a reading
+"generated" today can rest on inputs last reviewed weeks ago — as it did
+from Dec 6 to Dec 23. `data/posture_events.json` now carries
+`events_reviewed_at` (the last human review of the intake for candidate
+events), loaded by `load_posture_events_file` and carried unchanged into
+the signed `posture_state.json` as `events_reviewed_at`. The posture page
+shows "Events last reviewed YYYY-MM-DD (N d before this reading)", the
+front-page posture card shows the date, and the refresh summary / daily
+email carry an `events last reviewed` line. Not a scoring input (pinned by
+`test_review_date_is_not_a_scoring_input`); the pre-registered rubric
+text is unchanged. A file without the field reads "not recorded"; a
+malformed value fails closed (`posture.reviewed_at_invalid`). Tests
+323 → 331.
+
 ### Changed — the clock moves from icqubit.com to qwashed.com (2026-12-22)
 
 icqubit.com now serves the ICQubit platform (Subvurs' quantum keepsake

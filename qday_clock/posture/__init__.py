@@ -7,7 +7,11 @@ pre-registered in ``docs/POSTURE_RUBRIC.md``; every constant in
 :mod:`qday_clock.posture.rubric` cites it.
 """
 
-from qday_clock.posture.ingest import load_posture_events
+from qday_clock.posture.ingest import (
+    PostureEventsFile,
+    load_posture_events,
+    load_posture_events_file,
+)
 from qday_clock.posture.schemas import (
     ActionKind,
     ActorClass,
@@ -22,9 +26,11 @@ __all__ = [
     "ActionKind",
     "ActorClass",
     "PostureEvent",
+    "PostureEventsFile",
     "PostureSignal",
     "PostureState",
     "SourceKind",
     "compute_posture_state",
     "load_posture_events",
+    "load_posture_events_file",
 ]

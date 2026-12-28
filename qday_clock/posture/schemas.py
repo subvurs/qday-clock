@@ -98,6 +98,11 @@ class PostureState(BaseModel):
     window_days: int
     n_events_in_window: int = Field(..., ge=0)
     n_independent_actors: int = Field(..., ge=0)
+    #: When a human last reviewed the intake for candidate events. The
+    #: refresh re-scores the file daily but never adds to it, so this
+    #: date, not ``generated_at``, bounds how current the reading is.
+    #: ``None`` only for states produced from a pre-Dec-2026 events file.
+    events_reviewed_at: datetime | None = None
     top_contributions: list[PostureSignal] = Field(default_factory=list)
     gates_fired: list[dict[str, Any]] = Field(default_factory=list)
     capability_clock_hours: float | None = None

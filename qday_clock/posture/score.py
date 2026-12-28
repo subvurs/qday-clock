@@ -32,13 +32,16 @@ def compute_posture_state(
     previous_reading: float | None = None,
     capability_clock_hours: float | None = None,
     capability_generated_at: datetime | None = None,
+    events_reviewed_at: datetime | None = None,
 ) -> PostureState:
     """Apply the frozen rubric to ``events``.
 
     ``previous_reading`` arms the posture AntiStiffnessGate; ``None`` is
     a cold start (recorded, not an error). The capability fields are a
     snapshot copied in so the gap between the two readings is signed
-    together with the posture reading.
+    together with the posture reading. ``events_reviewed_at`` is the
+    events file's human-review date, carried into the signed state
+    unchanged; it is not a scoring input.
     """
     observed = to_utc(now) if now is not None else utcnow()
     gates: list[dict[str, Any]] = []
@@ -213,6 +216,7 @@ def compute_posture_state(
         window_days=rubric.WINDOW_DAYS,
         n_events_in_window=len(signals),
         n_independent_actors=len({s.actor for s in signals}),
+        events_reviewed_at=to_utc(events_reviewed_at) if events_reviewed_at else None,
         top_contributions=top,
         gates_fired=gates,
         capability_clock_hours=capability_clock_hours,

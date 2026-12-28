@@ -17,7 +17,7 @@ v0.2 adds:
   releases cannot dominate hardware/peer-reviewed evidence
 - :class:`DemonstrationGate` — down-weights non-demonstrated (theory /
   simulation) signals on the capability axes 1, 2 and 4
-- :class:`StaleSignalGate` — linearly decays signals older than 18
+- :class:`StaleSignalGate` — linearly decays signals published more than 18
   months to zero contribution at 36 months
 - :class:`AntiStiffnessGate` — blunts brittle axis swings that exceed
   a per-refresh ``max_step`` (Q-day analog of the gh_eval Impax
@@ -415,11 +415,18 @@ class StaleSignalGate:
     such claims out automatically rather than holding them at full
     weight forever.
 
-    Implementation note: the gate evaluates each signal's
-    ``observed_at`` against a caller-supplied ``now`` so tests stay
-    deterministic. The multiplier is what the caller multiplies the
-    signal's contribution by; ``fired=True`` whenever any decay is
-    applied (including the >stale_days floor).
+    Age is ``now - signal.published_at``: the date the claim was made
+    public, which is the only timestamp that measures how old the
+    *evidence* is. It is NOT ``observed_at``: the refresh stamps every
+    manifest signal with the refresh time and the seed loader stamps
+    seeds with the current time, so an observed_at age is always ~0 and
+    the gate never fires in production (found 2026-12-27: zero fires in
+    the live state, 2024 seed signals at full weight, while the
+    adversarial tests passed because they set observed_at in the past).
+    ``now`` is caller-supplied so tests stay deterministic. The
+    multiplier is what the caller multiplies the signal's contribution
+    by; ``fired=True`` whenever any decay is applied (including the
+    >stale_days floor).
     """
 
     name: str = "StaleSignalGate"
@@ -428,7 +435,7 @@ class StaleSignalGate:
     stale_days: int = 36 * 30  # ~36 months
 
     def check(self, signal: Signal, now: datetime) -> GateVerdict:
-        age = now - signal.observed_at
+        age = now - signal.published_at
         age_days = age.total_seconds() / 86400.0
         if age_days <= self.fresh_days:
             return GateVerdict(

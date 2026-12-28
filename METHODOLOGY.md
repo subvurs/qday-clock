@@ -211,7 +211,7 @@ detail in `docs/GATE_CATALOG.md`.
 | **MultiSourceConfirmationGate** (new, v0.2) | Per-axis | Step-change > 0.15 in any axis | Requires ≥ 2 independent sources within 30 days; otherwise blunt |
 | **RoadmapWeightCapGate** (new, v0.2) | Per-signal | Signal tagged `roadmap` | Caps roadmap signals at 0.3 axis contribution |
 | **DemonstrationGate** (new, v0.3.3) | Per-signal | Non-`hardware`, non-`roadmap` signal on axes 1, 2, 4 | Weight ×0.25 (theory/simulation is weak evidence of demonstrated capability, not none) |
-| **StaleSignalGate** (new, v0.2) | Per-signal | Signal older than 18 months | Linear decay to 0 contribution at 36 months |
+| **StaleSignalGate** (new, v0.2) | Per-signal | Signal published more than 18 months before the reading | Linear decay to 0 contribution at 36 months |
 | **AntiStiffnessGate** (imported, v0.2) | Per-axis | Day-over-day swing > 0.4 | Halves the swing magnitude |
 | **ContrastSaturationGate** (imported, v0.2) | Per-signal | Any single observation dominates an axis | Caps individual contribution |
 | **ThresholdGuard** (new, hash-locked) | Global | The clock-hand display thresholds drift from `data/threshold_lock.json` | CI fails; site does not deploy |

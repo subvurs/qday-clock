@@ -266,6 +266,7 @@ def test_refresh_computes_posture_and_auto_publishes_when_quiet(tmp_path: Path) 
     assert mode == "auto" and reasons == []
     md = again.to_markdown()
     assert "### Posture reading" in md and "### Publish: auto" in md
+    assert "* events last reviewed: 2026-12-23 (" in md
     assert again.previous_posture_reading == pytest.approx(base.posture.posture_reading)
 
 

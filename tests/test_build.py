@@ -425,6 +425,10 @@ def test_build_emits_signed_posture_state_and_toggle(tmp_path: Path) -> None:
     assert 'id="tab-posture"' in index and "posture.html" in index
     posture_html = (config.site_dir / "posture.html").read_text(encoding="utf-8")
     assert report.posture.posture_label in posture_html
+    # The hand-review date of the events file is published with the reading.
+    assert payload["events_reviewed_at"] is not None
+    assert "Events last reviewed" in posture_html and "2026-12-23" in posture_html
+    assert "Events last reviewed 2026-12-23" in index
 
 
 def test_build_without_posture_events_renders_single_reading(tmp_path: Path) -> None:

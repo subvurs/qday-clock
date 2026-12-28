@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pytest
 
 from qday_clock.core.errors import IngestError
-from qday_clock.posture import compute_posture_state, load_posture_events
+from qday_clock.posture import (
+    compute_posture_state,
+    load_posture_events,
+    load_posture_events_file,
+)
 from qday_clock.posture.schemas import ActionKind, ActorClass, PostureEvent, SourceKind
 
 NOW = datetime(2026, 12, 6, 12, 0, tzinfo=UTC)
@@ -125,16 +130,29 @@ def test_confidence_band_brackets_reading() -> None:
     assert st.confidence_band_low == pytest.approx((0.4) / 5)
 
 
+#: Reading date for the shipped-file test. Later than every event in the
+#: file (the Microsoft record is dated 2026-12-18) and inside the flat
+#: 180-day decay plateau for all of them, so no FutureDatedEventGate fires
+#: and decay is 1.0 throughout. NOW (2026-12-06) predates the Microsoft
+#: record and is kept for the synthetic tests above.
+SHIPPED_FILE_NOW = datetime(2026, 12, 23, 12, 0, tzinfo=UTC)
+
+
 def test_shipped_events_file_scores_as_recorded() -> None:
     """The reviewed December 2026 event file under the frozen rubric.
 
-    These numbers are the published first reading; they are pinned so a
-    silent rubric or data edit is visible. Changing them requires a
-    CHANGELOG entry (rubric §10).
+    These numbers are the published reading; they are pinned so a silent
+    rubric or data edit is visible. Changing them requires a CHANGELOG
+    entry (rubric §10). History: 8 events at the first reading
+    (2026-12-06); the Microsoft acceleration record (2026-12-18, added
+    2026-12-23) makes 9. Its contribution (0.4 × 0.7 × 1.0 = 0.28) ties
+    Cloudflare's and loses the event_id tiebreak, so it is sixth and the
+    reading, band and top five are unchanged.
     """
     events = load_posture_events(REPO / "data" / "posture_events.json")
-    st = compute_posture_state(events, now=NOW)
-    assert st.n_events_in_window == 8
+    st = compute_posture_state(events, now=SHIPPED_FILE_NOW)
+    assert st.n_events_in_window == 9
+    assert st.n_independent_actors == 9
     assert st.posture_reading == pytest.approx(0.458, abs=1e-3)
     assert st.posture_label == "urgent" and not st.label_capped
     assert st.confidence_band_low == pytest.approx(0.346, abs=1e-3)
@@ -149,6 +167,57 @@ def test_shipped_events_file_scores_as_recorded() -> None:
         "NSA",
         "Cloudflare",
     }
+    assert "Microsoft" not in top_actors
+
+
+def test_shipped_events_file_carries_review_date() -> None:
+    f = load_posture_events_file(REPO / "data" / "posture_events.json")
+    assert f.rubric_version == "2026-12-06.2"
+    assert f.events_reviewed_at == datetime(2026, 12, 23, tzinfo=UTC)
+    assert len(f.events) == 9
+    st = compute_posture_state(
+        f.events, now=SHIPPED_FILE_NOW, events_reviewed_at=f.events_reviewed_at
+    )
+    assert st.events_reviewed_at == f.events_reviewed_at
+
+
+def test_review_date_is_not_a_scoring_input() -> None:
+    evs = [_ev("nsa", ActionKind.EMERGENCY), _ev("cisa", ActionKind.ACCELERATION)]
+    a = compute_posture_state(evs, now=NOW)
+    b = compute_posture_state(evs, now=NOW, events_reviewed_at=NOW - timedelta(days=200))
+    assert a.events_reviewed_at is None
+    assert b.events_reviewed_at == NOW - timedelta(days=200)
+    assert a.posture_reading == b.posture_reading
+    assert a.gates_fired == b.gates_fired
+    assert a.top_contributions == b.top_contributions
+
+
+def _events_file(tmp_path: Path, header: dict[str, object]) -> Path:
+    body: dict[str, object] = {"version": "1.0", "events": []}
+    body.update(header)
+    path = tmp_path / "events.json"
+    path.write_text(json.dumps(body))
+    return path
+
+
+def test_loader_review_date_absent_is_none(tmp_path: Path) -> None:
+    f = load_posture_events_file(_events_file(tmp_path, {}))
+    assert f.events_reviewed_at is None and f.events == []
+
+
+def test_loader_review_date_accepts_date_and_datetime(tmp_path: Path) -> None:
+    f = load_posture_events_file(_events_file(tmp_path, {"events_reviewed_at": "2026-12-23"}))
+    assert f.events_reviewed_at == datetime(2026, 12, 23, tzinfo=UTC)
+    f = load_posture_events_file(
+        _events_file(tmp_path, {"events_reviewed_at": "2026-12-23T09:30:00Z"})
+    )
+    assert f.events_reviewed_at == datetime(2026, 12, 23, 9, 30, tzinfo=UTC)
+
+
+@pytest.mark.parametrize("raw", ["yesterday", "2026-13-01", 20261223, True])
+def test_loader_review_date_malformed_fails_closed(tmp_path: Path, raw: object) -> None:
+    with pytest.raises(IngestError):
+        load_posture_events_file(_events_file(tmp_path, {"events_reviewed_at": raw}))
 
 
 def test_loader_rejects_bad_shape(tmp_path: Path) -> None:

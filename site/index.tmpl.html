@@ -41,7 +41,7 @@
         <span class="posture-band">band {{ "%.2f"|format(posture.confidence_band_low) }} &ndash; {{ "%.2f"|format(posture.confidence_band_high) }}</span>
       </p>
       <p class="verbal">{{ gap_sentence }}</p>
-      <p class="verbal posture-caveat">Scores only costly, dated, public actions by actors who may hold non-public information. Statements score zero. Costly action is also driven by regulation, liability, and marketing, so this is not evidence about hardware and it never changes the capability clock. <a href="posture.html">Events, gates, and the pre-registered rubric.</a></p>
+      <p class="verbal posture-caveat">Scores only costly, dated, public actions by actors who may hold non-public information. Statements score zero. Costly action is also driven by regulation, liability, and marketing, so this is not evidence about hardware and it never changes the capability clock.{% if posture.events_reviewed_at is not none %} Events last reviewed {{ posture.events_reviewed_at.strftime('%Y-%m-%d') }}.{% endif %} <a href="posture.html">Events, gates, and the pre-registered rubric.</a></p>
     </section>
     </div>
     {% endif %}

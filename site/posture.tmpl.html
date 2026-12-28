@@ -30,6 +30,7 @@
         <tbody>
           <tr><th scope="row">Events in the 365-day window</th><td>{{ posture.n_events_in_window }}</td></tr>
           <tr><th scope="row">Distinct actors</th><td>{{ posture.n_independent_actors }}</td></tr>
+          <tr><th scope="row">Events last reviewed</th><td>{% if posture.events_reviewed_at is not none %}{{ posture.events_reviewed_at.strftime('%Y-%m-%d') }} ({{ events_reviewed_age_days }} d before this reading){% else %}not recorded{% endif %}</td></tr>
           <tr><th scope="row">Capability clock at this reading</th><td>{% if posture.capability_clock_hours is not none %}{{ "%.2f"|format(posture.capability_clock_hours) }} h to midnight{% else %}&mdash;{% endif %}</td></tr>
           <tr><th scope="row">Rubric version</th><td><code>{{ posture.rubric_version }}</code></td></tr>
           <tr><th scope="row">Generated</th><td>{{ posture.generated_at.strftime('%Y-%m-%d %H:%M UTC') }}</td></tr>
@@ -88,6 +89,7 @@
       {% else %}
       <p class="sources-empty">No events in the window. Posture is routine by construction.</p>
       {% endif %}
+      <p>The event file is reviewed by hand. The daily refresh re-scores it but never adds to it, so between reviews this number can change only through decay (rubric §6). The "events last reviewed" date above, not the generated-at stamp, says how current the inputs are.</p>
       <p>All reviewed events, including statements scored at zero and superseded records, are in <a href="https://github.com/subvurs/qday-clock/blob/main/data/posture_events.json"><code>data/posture_events.json</code></a>.</p>
     </section>
 

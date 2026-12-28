@@ -54,7 +54,7 @@ from qday_clock.core.schemas import ClockState, Signal
 from qday_clock.core.signing import SigningKey
 from qday_clock.core.time import to_utc
 from qday_clock.ingest.seed_signals import load_seed_signals
-from qday_clock.posture import compute_posture_state, load_posture_events
+from qday_clock.posture import compute_posture_state, load_posture_events_file
 from qday_clock.posture.schemas import PostureState
 from qday_clock.render.manifest import (
     append_history,
@@ -298,13 +298,14 @@ def compute_posture_for_build(
         return PostureState.model_validate(payload)
     if not config.posture_events_path.exists():
         return None
-    events = load_posture_events(config.posture_events_path)
+    events_file = load_posture_events_file(config.posture_events_path)
     return compute_posture_state(
-        events,
+        events_file.events,
         now=config.now,
         previous_reading=_load_previous_posture_reading(posture_path),
         capability_clock_hours=state.clock_hours,
         capability_generated_at=state.generated_at,
+        events_reviewed_at=events_file.events_reviewed_at,
     )
 
 

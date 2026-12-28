@@ -9,6 +9,43 @@ with project-specific sections for `Gate fires` and `Reversals`.
 
 ## [Unreleased]
 
+### Fixed — StaleSignalGate had never fired on a live reading
+
+`StaleSignalGate` aged a signal by `now - observed_at`. The refresh stamps
+every manifest signal's `observed_at` with the refresh time and the seed
+loader stamps seeds with the current time, so the age was always ~0: zero
+StaleSignalGate fires in every published state, 2024 seed signals at full
+weight, while METHODOLOGY promised full weight to 18 months and decay to
+zero at 36. The adversarial tests passed because they set `observed_at` in
+the past — a check written from the same mental model as the code
+(Subvurs CLAUDE.md rigor §12). Found 2026-12-27 while tracing why signals
+left the clock: the upstream Curator export, not this gate, was setting
+the horizon (~6 months, by fetch order; fixed the same day in
+`quantum-curator`, see its overview).
+
+The gate now ages `published_at`. Docs (`METHODOLOGY.md` §5 table,
+`docs/GATE_CATALOG.md`) say so. New tests: the production shape (old
+publication, ingested today) decays; the converse (fresh publication, old
+ingest stamp) does not; and an end-to-end `run_refresh` with a 30-month-old
+manifest article records a StaleSignalGate fire. Tests 331 → 334.
+
+**Effect on the live reading (unsigned local refresh, 2026-12-27
+manifest):** five seed signals published Sep 2024–Feb 2025 now carry
+multipliers 0.44–0.75; `logical_qubits` moves +0.000390 and `clock_hours`
+-0.0023 h — unchanged at three decimals, because the gate stacks
+symmetrically and those seeds sit near the axis mean. The fix is a
+correctness change today and a behaviour change later: the first manifest
+signals reach 18 months in mid-2027, and from then on aging is the clock's
+rule, visibly, instead of the export's row cap, silently.
+
+**Golden replay re-locked** (`tests/golden/test_golden_replay.py`): the q1
+fixture's 669-day-old d=3 surface-code demonstration now decays to 0.761;
+`logical_qubits` 0.4304 → 0.4504, `clock_hours` 10.98 → 10.86. The v0.2
+fixture is unchanged: its stale signal already carried an `observed_at`
+override equal to its publication date, so its age is the same under both
+rules, and its `StaleSignalGate` requirement still holds.
+
+
 ### Added — posture event: Microsoft acceleration (2026-12-18)
 
 `microsoft:hybrid-pqc-critical-products-end-2027:2026-12-18`, from

@@ -98,7 +98,7 @@ scheduled for v0.2.
 
 ### StaleSignalGate
 - **Attack**: Old positive claims keep credit they no longer earn.
-- **Fires**: Signal age > 18 months; linear decay to 0 at 36 months.
+- **Fires**: Signal *published* more than 18 months before the reading; linear decay to 0 at 36 months. Age is measured from `published_at`, never from the ingest timestamp (which the daily refresh resets).
 
 ### AntiStiffnessGate (imported from gh_eval)
 - **Attack**: A brittle extractor swings ±0.4 day-over-day.

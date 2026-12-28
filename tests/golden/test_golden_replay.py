@@ -60,7 +60,13 @@ FIXTURE_PATH = Path(__file__).resolve().parent / "manifest_2026_q1.json"
 # fixture has no axis-5 signals, so its clock_hours (10.98) is unchanged;
 # only the serialized `weights` field moved. Previous hash:
 # 7b22b0a2d51e4fc9937b95da9634f9dc9c4c8cc2cd70f3b3ac64660081428493
-EXPECTED_CANONICAL_HASH = "536889642604ef29b2fc6e2d74219daf6d41cf48e9f50f2de1e7640dd3e293f4"
+# Re-locked 2026-12-27 (CHANGELOG Unreleased, "StaleSignalGate ages
+# published_at"): the gate now measures age from publication, so this
+# fixture's 669-day-old "Distance-3 surface code logical qubit
+# demonstration" (published 2024-06-01, read 2026-04-01) decays to 0.761.
+# logical_qubits 0.4304 -> 0.4504, clock_hours 10.98 -> 10.86. Previous hash:
+# 536889642604ef29b2fc6e2d74219daf6d41cf48e9f50f2de1e7640dd3e293f4
+EXPECTED_CANONICAL_HASH = "d2743e5dbae3c83a3cfeb2f659adbeb9ad7e3de20af03b05b8386d3e2065371f"
 
 
 def _parse_dt(raw: str) -> datetime:

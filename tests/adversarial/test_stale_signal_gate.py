@@ -18,6 +18,8 @@ from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
 
+import pytest
+
 from qday_clock.core.schemas import AxisId, EvidenceClass, Signal
 from qday_clock.score.gates import StaleSignalGate
 
@@ -29,8 +31,15 @@ def _signal(
     days_ago: int,
     signal_id: str = "sig_x",
     evidence_class: EvidenceClass = EvidenceClass.HARDWARE,
+    observed_days_ago: int | None = None,
 ) -> Signal:
+    """``days_ago`` dates the publication; ``observed_days_ago`` (default:
+    same as publication) dates the ingest. Production ingests everything
+    at refresh time, so the two differ by the signal's whole age."""
     observed = _NOW - timedelta(days=days_ago)
+    ingested = (
+        _NOW - timedelta(days=observed_days_ago) if observed_days_ago is not None else observed
+    )
     return Signal(
         signal_id=signal_id,
         axis=AxisId.LOGICAL_QUBITS,
@@ -39,7 +48,7 @@ def _signal(
         source="Vendor X",
         url=None,
         published_at=observed,
-        observed_at=observed,
+        observed_at=ingested,
         evidence_class=evidence_class,
         raw_value=1.0,
         normalized_value=0.5,
@@ -166,3 +175,31 @@ def test_misconfigured_window_collapses_to_zero_beyond_fresh() -> None:
     verdict = gate.check(sig, now=_NOW)
     assert verdict.fired is True
     assert verdict.multiplier == 0.0
+
+
+# ---------------------------------------------------------------------------
+# Regression (2026-12-27): age is publication age, not ingest age
+# ---------------------------------------------------------------------------
+
+
+def test_old_publication_ingested_today_still_decays() -> None:
+    """The production shape: the refresh stamps every signal's
+    ``observed_at`` with the refresh time. A claim published 27 months ago
+    and ingested today must still decay. Before the fix this returned full
+    weight, and the gate had never fired on the live clock."""
+    gate = StaleSignalGate()
+    sig = _signal(days_ago=27 * 30, observed_days_ago=0)
+    verdict = gate.check(sig, now=_NOW)
+    assert verdict.fired
+    expected = 1.0 - (27 * 30 - gate.fresh_days) / (gate.stale_days - gate.fresh_days)
+    assert verdict.multiplier == pytest.approx(expected)
+
+
+def test_recent_publication_with_old_ingest_stamp_is_fresh() -> None:
+    """The converse: an ingest timestamp older than the publication (a
+    replay fixture, a backfill) must not age a fresh claim."""
+    gate = StaleSignalGate()
+    sig = _signal(days_ago=30, observed_days_ago=30 * 30)
+    verdict = gate.check(sig, now=_NOW)
+    assert not verdict.fired
+    assert verdict.multiplier == 1.0

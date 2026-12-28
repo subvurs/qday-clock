@@ -352,3 +352,45 @@ def test_manifest_staleness_canary(tmp_path: Path) -> None:
     assert "CURATOR STALE" in rep.to_markdown()
     rep.manifest_generated_at = old
     assert rep.manifest_stale() is fresh
+
+
+def test_refresh_ages_manifest_signals_by_publication_date(tmp_path: Path) -> None:
+    """End-to-end through ``run_refresh``: a manifest article published 30
+    months before the reading must be decayed by StaleSignalGate even
+    though the refresh ingests it today. Pins the 2026-12-27 fix — the
+    gate previously aged ``observed_at``, which the refresh sets to
+    ``now``, so it had never fired on a live reading."""
+    old_pub = (NOW - timedelta(days=900)).isoformat()
+    body = {
+        "version": "1.0",
+        "generated_at": NOW.isoformat(),
+        "curator_commit": "c7feba04a2ba0ca25a2eef343854a68b35c91b9a",
+        "db_row_counts": {"raw_articles": 1},
+        "articles": [
+            {
+                "post_id": "old-1",
+                "title": "Vendor announces 1,000 qubit processor",
+                "url": "https://example.org/old-1",
+                "source": "Vendor Wire",
+                "topics": ["hardware"],
+                "published_at": old_pub,
+                "relevance_score": 0.9,
+                "summary": "a 1000 physical qubits superconducting processor",
+            }
+        ],
+    }
+    sig, pub = sign_payload(body, SigningKey.generate())
+    p = tmp_path / "curator_manifest.json"
+    p.write_text(json.dumps({**body, "signature": sig, "signing_pubkey": pub}), encoding="utf-8")
+    rep = refresh.run_refresh(
+        seeds_path=SEEDS,
+        manifest_path=p,
+        previous_state_path=None,
+        pinned_pubkey_b64=None,
+        now=NOW,
+    )
+    assert rep.n_manifest_signals == 1
+    stale = [g for g in rep.state.gates_fired if g["name"] == "StaleSignalGate" and g["fired"]]
+    assert stale, f"StaleSignalGate did not fire: {rep.state.gates_fired}"
+    expected = 1.0 - (900 - 18 * 30) / (36 * 30 - 18 * 30)
+    assert any(abs(g["multiplier"] - expected) < 1e-9 for g in stale)

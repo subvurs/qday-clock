@@ -9,6 +9,29 @@ with project-specific sections for `Gate fires` and `Reversals`.
 
 ## [Unreleased]
 
+### Added — daily archive of the Pre-Q-Day Watch measurement series
+
+Pre-Q-Day Watch (Wang & Saxena, SPIES Lab, Texas A&M; arXiv:2612.25886,
+scans since 2026-12-05) measures ~15,000 sites daily for post-quantum key
+exchange and for P-256 CA chains Chrome will distrust on 2027-03-15. Its
+`data.json` carries the whole series, but the repository serving it keeps
+one commit replaced daily, so the file is the only history. The refresh
+workflow now fetches it once a day and `qday_clock/ingest/measurements.py`
+stores it byte-identical under `data/measurements/pre_q_day_watch/<scan
+date>.json` with a provenance sidecar (fetched_at, source URL, sha256,
+method_version). Identical re-fetches write nothing; a different payload
+for a held date becomes a `.variant-<utc>.json` and never overwrites the
+original; a payload that is not the expected shape is rejected with
+nothing written. Both workflow steps are `continue-on-error` and the
+archive commit is independent of the circuit breaker — raw external data,
+not a reading. Seeded with the 2026-12-27 scan fetched 2026-12-28. **Nothing
+in the clock reads these files yet**; a measured-series signal class is a
+methodology change and gets its own pre-registration. Attribution per the
+authors: "Pre-Q-Day Watch, SPIES Lab, Texas A&M University" (paper CC BY
+4.0; the repo itself carries no LICENSE file — data-use note to the lab
+still to be sent). Tests 334 → 348.
+
+
 ### Changed — daily refresh cron 08:37 → 11:37 UTC, after the Curator by design
 
 The v0.11 schedule note assumed the Curator manifest lands ~07:30 UTC.

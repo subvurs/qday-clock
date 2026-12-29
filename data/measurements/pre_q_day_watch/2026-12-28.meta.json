@@ -1,0 +1,11 @@
+{
+  "series": "pre_q_day_watch",
+  "scan_date": "2026-12-28",
+  "fetched_at": "2026-12-29T19:05:08+00:00",
+  "source_url": "https://spies-at-tamu.github.io/pre-q-day-watch/data.json",
+  "sha256": "33369fb985bd5e6bfac933ae6369434d4b82f69b39b9f07377234c23a2924b45",
+  "size_bytes": 59426,
+  "method_version": "v1.3 (2026-12-16)",
+  "updated": "2026-12-29 11:53 UTC",
+  "attribution": "Pre-Q-Day Watch, SPIES Lab, Texas A&M University (Wang & Saxena, arXiv:2612.25886, CC BY 4.0)"
+}
